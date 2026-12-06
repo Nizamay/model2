@@ -14382,12 +14382,26 @@ const DB = {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
+  // Что сейчас на 2D: модель, плёнка, разметка деталей и настройки перекраски.
+  // Без снимков — файл остаётся маленьким, а перекраску по нему можно
+  // повторить на заводском фото модели (жалоба «просвечивает плёнка с фото»).
+  function diagCurrent() {
+    try {
+      const m = getModel(state.modelId);
+      if (!m) return null;
+      const rec = DB.modelSwatches && DB.modelSwatches[m.id];
+      return { model: m.name, id: m.id, section: state.section, material: state.material, color: state.color,
+        glass: state.glassId, w: state.width, h: state.height, shade: DB.doorShade, adj: adjOf(state.color),
+        photo: rec ? { custom: !!rec.custom, len: String(rec.image || "").length, q: rec.quality || null, fit: rec.fit || null } : null,
+        parts: (DB.modelParts && DB.modelParts[m.id]) || null };
+    } catch (err) { return { err: String(err && err.message || err) }; }
+  }
   {
     const b = document.getElementById("diagBtn");
     if (b) b.addEventListener("click", () => {
       const d = new Date(), pad = (n) => String(n).padStart(2, "0");
       shareSmallJson({ app: "doorcalc", kind: "diag", at: d.toISOString(), ua: navigator.userAgent, standalone: matchMedia("(display-mode: standalone)").matches,
-        ev: PARTS_DIAG.ev.slice(), err: PARTS_DIAG.err.slice() },
+        ev: PARTS_DIAG.ev.slice(), err: PARTS_DIAG.err.slice(), cur: diagCurrent() },
         `doorcalc-zhurnal-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`, "Журнал DoorCalc");
     });
   }
