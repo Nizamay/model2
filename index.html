@@ -148,6 +148,8 @@ h1 { font-size: 20px; margin: 0 0 4px; }
   background: none; border: none; color: var(--text); cursor: pointer;
 }
 .menu-item:hover { background: var(--bg); }
+a.menu-item { text-decoration: none; box-sizing: border-box; }
+.menu-guide { color: var(--accent); }
 .menu-item.active { color: var(--accent); }
 /* Индикатор занятой памяти браузера (localStorage) — виден при каждом
    открытии меню, обновляется в toggleMenu() (см. updateStorageIndicator).
@@ -1423,6 +1425,10 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
         <button type="button" class="menu-item" data-view="tag">Ценник</button>
         <button type="button" class="menu-item" data-view="tagList">Сохранённые ценники</button>
         <button type="button" class="menu-item" data-view="prices">Изменение цен</button>
+        <!-- Инструкция пользователя в Word (docs/instrukciya.docx; собирается
+             assets/source/instrukciya/build_instrukciya.js): распечатать и
+             дописать своё. Скачивается файлом — откроется в Word на телефоне. -->
+        <a class="menu-item menu-guide" href="docs/instrukciya.docx" download="DoorCalc-instrukciya.docx">📘 Инструкция</a>
         <!-- Проект — файл со всеми настройками этого телефона: перенести на
              другой телефон или сделать заводскими (см. exportSettings,
              importSettings). -->
