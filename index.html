@@ -6178,24 +6178,28 @@ const DB = {
   // r — [x0, y0, x1, y1]; f — форма филёнки (raised, flat, board); grain "h" —
   // волокно поперёк; mill — фрезеровка [x0, y0, x1, y1]. rx, ry — участки,
   // которые при другом размере двери не растягиваются (стойки, царги, планки).
+  const D2_RAIL_Z = -3;   // (36 − 30) / 2 мм
   const D2_BRIT = (() => {
-    const ys = [[200, 595], [660, 1050], [1115, 1508], [1572, 1967]], parts = [
-      { k: "s", r: [75, 75, 175, 2075] }, { k: "s", r: [675, 75, 775, 2075] }];
-    [[75, 200], [595, 660], [1050, 1115], [1508, 1572], [1967, 2075]].forEach(([a, b]) => parts.push({ k: "p", r: [175, a, 675, b] }));
-    ys.forEach(([a, b]) => parts.push({ k: "s", r: [397, a, 453, b] }, { k: "f", r: [175, a, 397, b], f: "raised" }, { k: "f", r: [453, a, 675, b], f: "raised" }));
-    return { parts, handle: "round", rx: [[0, 175], [397, 453], [675, 850]], ry: [[0, 200], [595, 660], [1050, 1115], [1508, 1572], [1967, 2085]] };
+    // стойки, верхняя и нижняя царги — 115 мм (правило заказчика, PROFILE_MM)
+    const ys = [[190, 584], [649, 1042], [1107, 1501], [1566, 1960]], parts = [
+      { k: "s", r: [75, 75, 190, 2075] }, { k: "s", r: [660, 75, 775, 2075] }];
+    // три средние царги и средник — по 65 мм; верхняя и нижняя царги тоньше стоек
+    // (30 мм против 36): z — на сколько их лицо ниже лица стойки
+    [[75, 190], [584, 649], [1042, 1107], [1501, 1566], [1960, 2075]].forEach(([a, b], n) => parts.push({ k: "p", r: [190, a, 660, b], ...(n % 4 ? {} : { z: D2_RAIL_Z }) }));
+    ys.forEach(([a, b]) => parts.push({ k: "s", r: [393, a, 458, b] }, { k: "f", r: [190, a, 393, b], f: "raised" }, { k: "f", r: [458, a, 660, b], f: "raised" }));
+    return { parts, handle: "round", rx: [[0, 190], [393, 458], [660, 850]], ry: [[0, 190], [584, 649], [1042, 1107], [1501, 1566], [1960, 2085]] };
   })();
   const D2_LX2 = (() => {
-    const parts = [{ k: "s", r: [75, 75, 182, 2075] }, { k: "s", r: [668, 75, 775, 2075] }, { k: "p", r: [182, 75, 668, 205] }, { k: "p", r: [182, 1962, 668, 2075] }];
-    const ry = [[0, 205]];
-    let y = 205;
-    [452, 511, 851, 910, 1250, 1309, 1649, 1708].forEach((g) => {
-      parts.push({ k: "f", r: [182, y, 668, g], f: "board", grain: "h" }, { k: "g", r: [182, g, 668, g + 8] });
+    const parts = [{ k: "s", r: [75, 75, 190, 2075] }, { k: "s", r: [660, 75, 775, 2075] }, { k: "p", r: [190, 75, 660, 190], z: D2_RAIL_Z }, { k: "p", r: [190, 1960, 660, 2075], z: D2_RAIL_Z }];
+    const ry = [[0, 190]];
+    let y = 190;
+    [444, 503, 843, 902, 1242, 1301, 1641, 1700].forEach((g) => {
+      parts.push({ k: "f", r: [190, y, 660, g], f: "board", grain: "h" }, { k: "g", r: [190, g, 660, g + 8] });
       ry.push([g, g + 8]); y = g + 8;
     });
-    parts.push({ k: "f", r: [182, y, 668, 1962], f: "board", grain: "h" });
-    ry.push([1962, 2085]);
-    return { parts, handle: "square", glass: "Черное", rx: [[0, 182], [668, 850]], ry };
+    parts.push({ k: "f", r: [190, y, 660, 1960], f: "board", grain: "h" });
+    ry.push([1960, 2085]);
+    return { parts, handle: "square", glass: "Черное", rx: [[0, 190], [660, 850]], ry };
   })();
   const D2_MODELS = {
     "британия пг": D2_BRIT,
@@ -6212,7 +6216,10 @@ const DB = {
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
     // высота поверхности (мм) от расстояния до края детали
     const FORM = {
-      raised: (e) => -9 * sm(e / 2.5) + (e > 11 ? 6.2 * clamp((e - 11) / 24, 0, 1) : 0) + (e > 35 ? 1.1 * sm((e - 35) / 1.5) : 0),
+      // Филёнка с фигареей: у стойки паз 7 мм, от него скос ВВЕРХ к середине,
+      // середина на 1 мм ниже стойки. Глубина паза даёт широкую тень от стойки и
+      // царги на скосе — по ней читается толщина деталей (заказчик).
+      raised: (e) => -7 * sm(e / 6) + 5 * sm((e - 6) / 25) + 1.0 * sm((e - 31) / 3),
       flat: (e) => -5 * sm(e / 2),
       board: (e) => -2.5 * sm(e / 1.5),
       mill: (e) => -3.2 * sm(e / 2.5) + 1.5 * sm((e - 7) / 2) + 1.1 * sm((e - 24) / 2) - 0.9 * sm((e - 33) / 1.5) + 1.5 * sm((e - 36) / 2),
@@ -6275,7 +6282,8 @@ const DB = {
           own[i] = n;
           if (p.k === "g") h[i] = d - b < 20 ? -2.5 * sm(e / 0.8) : -7 * sm(e);
           else if (p.k === "f") h[i] = FORM[p.f](e);
-          else if (p.k !== "leaf" && e < 0.9) h[i] = Math.min(h[i], -0.9 * (1 - e / 0.9));
+          else if (p.z) h[i] += p.z * sm(Math.min(X - a, c - X) / 1.5);   // царга тоньше стойки: ступенька на стыке
+          else if (p.k !== "leaf" && e < 0.7) h[i] = Math.min(h[i], -0.4 * (1 - e / 0.7));   // стык стоек и царг — едва заметный
           if (M) { const q = Math.min(X - M[0], M[2] - X, Y - M[1], M[3] - Y); if (q > 0) h[i] += FORM.mill(q); }
         }
       });
@@ -6292,27 +6300,47 @@ const DB = {
         const fx = clamp((x - 1.5) / 4, 0, w4 - 1.001), fy = clamp((y - 1.5) / 4, 0, h4 - 1.001), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, o = iy * w4 + ix;
         return (f[o] * (1 - tx) + f[o + 1] * tx) * (1 - ty) + (f[o + w4] * (1 - tx) + f[o + w4 + 1] * tx) * ty;
       };
-      const L = [-0.5, -0.56, 0.66], lxy = Math.hypot(L[0], L[1]), up = L[2] / lxy, steps = [];
-      for (let s = 1; s <= 14; s++) { const t = s * 1.1; steps.push([Math.round(L[0] / lxy * t * Q), Math.round(L[1] / lxy * t * Q), t * up]); }
+      // Свет — лампа перед дверью (а не «солнце»): каждая филёнка освещена
+      // по-своему — у левой светлее один скос, у правой другой, у верхних и
+      // нижних тоже разница, как на снимке завода (заказчик: «угол на всех
+      // филёнках видится по-разному»). Ровная поверхность при этом везде
+      // одинакова — меняется только рельеф. К лампе добавлен слабый верхний свет.
+      const LX = FW * 0.44, LY = FH * 0.4, LZ = 950, T = [-0.3, -0.62, 0.72], tl = Math.hypot(T[0], T[1]), up = 0.5, steps = [];   // тень шире света: лампа ближе, чем «солнце»
+      for (let s = 1; s <= 14; s++) { const t = s * 1.5; steps.push([Math.round(T[0] / tl * t * Q), Math.round(T[1] / tl * t * Q), t * up]); }
       const k = new Float32Array(N);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x, z = h[i], b0 = a0[i] - z, b1 = at(a1, x, y) - z, b2 = at(a2, x, y) - z;
-        const gx = (h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)]) * Q * 0.4;
-        const gy = (h[Math.min(H - 1, y + 1) * W + x] - h[Math.max(0, y - 1) * W + x]) * Q * 0.4;
-        const dif = gx || gy ? Math.max(0, (-gx * L[0] - gy * L[1] + L[2]) / Math.hypot(gx, gy, 1)) / L[2] : 1;
+        const gx = (h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)]) * Q * 0.8;
+        const gy = (h[Math.min(H - 1, y + 1) * W + x] - h[Math.max(0, y - 1) * W + x]) * Q * 0.8;
+        let dif = 1;
+        if (gx || gy) {
+          const lx = LX - (x + 0.5) / Q, ly = LY - (y + 0.5) / Q, ll = Math.hypot(lx, ly, LZ), nl = Math.hypot(gx, gy, 1);
+          const lamp = Math.max(0, (-gx * lx - gy * ly + LZ) / (nl * ll)) / (LZ / ll);
+          const top = Math.max(0, (-gx * T[0] - gy * T[1] + T[2]) / nl) / T[2];
+          dif = 0.62 * lamp + 0.38 * top;
+        }
         let sh = 0;
-        if (b1 > 0.25 || b0 > 0.15) for (const [dx, dy, u] of steps) {   // падающая тень
+        if (b1 > 0.25 || b0 > 0.15) for (const [dx, dy, u] of steps) {   // падающая тень — мягкая и неглубокая
           const X = x + dx, Y = y + dy;
           if (X < 0 || Y < 0) break;
           const q = h[Y * W + X] - z - u;
           if (q > sh) sh = q;
         }
-        const ao = 1 - clamp(b0 * 0.2, 0, 0.3) - clamp(b1 * 0.036, 0, 0.3) - clamp(b2 * 0.014, 0, 0.18);
-        let v = (0.46 + 0.54 * dif * (1 - 0.55 * sm(sh / 2.2))) * ao;
+        const ao = 1 - clamp(b0 * 0.05, 0, 0.1) - clamp(b1 * 0.02, 0, 0.18) - clamp(b2 * 0.008, 0, 0.1);
+        let v = (0.25 + 0.75 * dif * (1 - 0.32 * sm(sh / 4))) * ao;
         if (v > 1) v = 1 + (v - 1) * 0.7;
         k[i] = v * (1.02 - 0.045 * y / H - 0.015 * x / W);
       }
-      return { W, H, FW, FH, k, own, parts };
+      // Взгляд с уровня глаз, с 2,3 м: углублённое видно со сдвигом — у филёнок
+      // выше глаз шире верхний скос, ниже глаз — нижний, слева и справа — свои.
+      const EX = FW * 0.5 * Q, EY = (FH - 1560) * Q, ED = 2300, k2 = new Float32Array(N), own2 = new Int8Array(N);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, d = -h[i] / ED;
+        const j = d ? clamp(Math.round(y + (y - EY) * d), 0, H - 1) * W + clamp(Math.round(x + (x - EX) * d), 0, W - 1) : i;
+        k2[i] = k[j]; own2[i] = own[i] === -6 ? -6 : own[j];
+      }
+      // края света сглажены (1 мм): рисунок плёнки остаётся резким
+      return { W, H, FW, FH, k: blur(k2, W, H, 2), own: own2, parts };
     };
     let last = null;
     // job: { key, spec, dw, dh, Q, film: {v, h} | null, rgb, glass: {rgb, room, refl} }
