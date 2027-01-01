@@ -14144,10 +14144,23 @@ const DB = {
     // цвет, патина, стекло, размер, опции), а не к первой модели списка
     // (заказчик: «патина и стекло исчезли»).
     const calcBySection = {};
+    let calcFilm = null;
     el.section.addEventListener("change", () => {
       calcBySection[state.section] = captureCalcState();
+      // Материал и цвет — общие для всех разделов: выбрали плёнку, она
+      // остаётся, пока её не поменяют. Раньше раздел возвращал свой старый
+      // цвет, и в спецификацию могла уйти дверь не той плёнки (заказчик). У
+      // «Матрицы» и фурнитуры выбора цвета нет — они его не меняют.
+      if (!el.colorField.hidden) calcFilm = { material: state.material, color: state.color };
       const next = el.section.value;
-      if (calcBySection[next]) { restoreCalcState({ ...calcBySection[next], section: next }); return; }
+      const back = calcBySection[next];
+      if (back) {
+        restoreCalcState({ ...back, ...(calcFilm || {}), section: next });
+        // Такого материала или цвета здесь нет (у сборных — эмали): не первый
+        // попавшийся из списка, а тот, что был в этом разделе.
+        if (calcFilm && !el.colorField.hidden && (state.material !== calcFilm.material || state.color !== calcFilm.color)) restoreCalcState({ ...back, section: next });
+        return;
+      }
       state.section = next;
       applySectionUI();
       populateModels();
