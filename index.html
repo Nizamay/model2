@@ -119,7 +119,20 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 /* Кнопка «2D картинка» — в шапке, справа от заголовка. Раньше она стояла
    посреди полей расчёта обычной системной кнопкой: мелкая, попасть пальцем
    трудно (замечание заказчика), а справа от заголовка место пустует. */
-#goToSceneBtn {
+/* Две кнопки одна над другой; сверху запас под кнопку ☰. */
+.goto-col { flex: 0 0 auto; margin-left: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.goto-col:not(:has(.btn-goto:not([hidden]))) { display: none; }
+#goToSceneBtn, #goToDrawBtn { margin-left: 0; }
+.goto-col .btn-goto[hidden] { display: none; }
+.d2-cap { margin: 0 0 8px; font-size: 14px; font-weight: 600; text-align: center; }
+.d2-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 240px; padding: 14px 10px 0;
+  border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(#f3f1ec 0%, #e9e6df 97%, #cfc9be 97%, #ddd8ce 100%); }
+.d2-stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 76vh; margin-bottom: 6px; }
+.d2-note { position: absolute; left: 12px; right: 12px; top: 40%; margin: 0; text-align: center; font-size: 15px; }
+.d2-note:empty { display: none; }
+.d2-note button { margin: 4px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--card-bg); color: var(--accent); font-weight: 600; }
+#drawBackBtn { width: 100%; margin-top: 12px; padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; font-weight: 600; }
+.goto-col .btn-goto {
   flex: 0 0 auto;
   /* Прижата вправо: её правый край совпадает с правым краем полей расчёта. */
   margin-left: auto;
@@ -133,10 +146,10 @@ h1 { font-size: 20px; margin: 0 0 4px; }
   white-space: nowrap;
   cursor: pointer;
 }
-#goToSceneBtn:hover { background: var(--bg); }
-#goToSceneBtn:active { filter: brightness(0.96); }
+.goto-col .btn-goto:hover { background: var(--bg); }
+.goto-col .btn-goto:active { filter: brightness(0.96); }
 @media (max-width: 380px) {
-  #goToSceneBtn { padding: 9px 10px; font-size: 13px; }
+  .goto-col .btn-goto { padding: 9px 10px; font-size: 13px; }
 }
 
 .menu {
@@ -1360,7 +1373,7 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
 /* --- Роли: у сотрудника скрыто то, что меняет данные программы --- */
 .role-staff .admin-only { display: none !important; }
 /* Вид «без 2D»: ни 2D-картинки, ни входов в неё. */
-.no-2d .only-2d, .no-2d #goToSceneBtn, .no-2d #specPicsBtn { display: none !important; }
+.no-2d .only-2d, .no-2d .goto-col, .no-2d #specPicsBtn { display: none !important; }
 .role-staff #viewScene .scene-group:not(#s_groupCasing):not(#s_groupWall):not(#s_groupFloor):not(#s_groupRoom) { display: none !important; }
 .modal-overlay.team-dlg { z-index: 5000; }
 .team-dlg-text { font-size: 14px; color: var(--muted); margin: 0 0 10px; line-height: 1.4; }
@@ -1495,7 +1508,12 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
            расчёта» на самой странице. Показывается только на расчёте и
            только у дверей: у погонажа и фурнитуры рисовать нечего
            (см. updateGotoSceneBtn). -->
-      <button type="button" id="goToSceneBtn" class="btn-goto" hidden>🖼️ 2D картинка →</button>
+      <div class="goto-col">
+        <!-- 2D.1 — дверь по чертежу, без фото (см. d2Engine). Пока видна только
+             администратору: сотрудникам — когда заказчик её примет. -->
+        <button type="button" id="goToDrawBtn" class="btn-goto admin-only" hidden>✏️ 2D.1 картинка →</button>
+        <button type="button" id="goToSceneBtn" class="btn-goto" hidden>🖼️ 2D картинка →</button>
+      </div>
       <button id="menuBtn" class="menu-btn" aria-label="Меню" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
@@ -1503,6 +1521,7 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
         <div class="menu-head">Что есть что<button type="button" class="info-btn" data-hints="#menu" aria-label="Описание пунктов меню" aria-expanded="false">i</button></div>
         <button type="button" class="menu-item" data-view="calc">Калькулятор цены</button>
         <button type="button" class="menu-item only-2d" data-view="scene">2D картинка</button>
+        <button type="button" class="menu-item only-2d admin-only" data-view="draw">2D.1 картинка</button>
         <button type="button" class="menu-item" data-view="order">Спецификация</button>
         <button type="button" class="menu-item" data-view="history">Сохранённые спецификации</button>
         <button type="button" class="menu-item" data-view="compare">Сравнение</button>
@@ -2084,6 +2103,15 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
         </details>
         <button type="button" id="sceneBackBtn" class="btn-goto">← Возврат на страницу расчёта</button>
       </div>
+    </div>
+
+    <!-- «2D.1 картинка»: отдельная страница, с нынешней 2D не связана. Модель,
+         плёнка, стекло и размер — из расчёта. -->
+    <div id="viewDraw" hidden>
+      <p class="scene-view-hint info-text" data-scope="view">Дверь нарисована по чертежу в миллиметрах, без фотографии. Модель, плёнка, стекло и размер — из расчёта.</p>
+      <p class="d2-cap" id="d2_cap"></p>
+      <div class="d2-stage"><canvas id="d2_canvas" width="0" height="0" role="img" aria-label="Дверь по чертежу"></canvas><p class="d2-note" id="d2_note"></p></div>
+      <button type="button" id="drawBackBtn" class="btn-goto">← Возврат на страницу расчёта</button>
     </div>
 
     <div id="viewPrices" hidden>
@@ -6102,6 +6130,292 @@ const DB = {
     });
   }
 
+  // ===== «2D.1 картинка»: дверь по чертежу ================================
+  // Отдельная от «2D картинки» страница: фото модели не нужно вовсе. Чертёж —
+  // детали в миллиметрах на блоке 850×2085 (полотно 700×2000: x 75–775,
+  // y 75–2075). По нему строится высота поверхности, из неё — свет, тени и
+  // фаски; плёнка — то же цельное полотно, что и в «2D картинке», но у каждой
+  // детали свой кусок, как у настоящей двери.
+  // Деталь: k — s стойка, p царга, f филёнка, g стекло, leaf гладкое полотно;
+  // r — [x0, y0, x1, y1]; f — форма филёнки (raised, flat, board); grain "h" —
+  // волокно поперёк; mill — фрезеровка [x0, y0, x1, y1]. rx, ry — участки,
+  // которые при другом размере двери не растягиваются (стойки, царги, планки).
+  const D2_BRIT = (() => {
+    const ys = [[200, 595], [660, 1050], [1115, 1508], [1572, 1967]], parts = [
+      { k: "s", r: [75, 75, 175, 2075] }, { k: "s", r: [675, 75, 775, 2075] }];
+    [[75, 200], [595, 660], [1050, 1115], [1508, 1572], [1967, 2075]].forEach(([a, b]) => parts.push({ k: "p", r: [175, a, 675, b] }));
+    ys.forEach(([a, b]) => parts.push({ k: "s", r: [397, a, 453, b] }, { k: "f", r: [175, a, 397, b], f: "raised" }, { k: "f", r: [453, a, 675, b], f: "raised" }));
+    return { parts, handle: "round", rx: [[0, 175], [397, 453], [675, 850]], ry: [[0, 200], [595, 660], [1050, 1115], [1508, 1572], [1967, 2085]] };
+  })();
+  const D2_LX2 = (() => {
+    const parts = [{ k: "s", r: [75, 75, 182, 2075] }, { k: "s", r: [668, 75, 775, 2075] }, { k: "p", r: [182, 75, 668, 205] }, { k: "p", r: [182, 1962, 668, 2075] }];
+    const ry = [[0, 205]];
+    let y = 205;
+    [452, 511, 851, 910, 1250, 1309, 1649, 1708].forEach((g) => {
+      parts.push({ k: "f", r: [182, y, 668, g], f: "board", grain: "h" }, { k: "g", r: [182, g, 668, g + 8] });
+      ry.push([g, g + 8]); y = g + 8;
+    });
+    parts.push({ k: "f", r: [182, y, 668, 1962], f: "board", grain: "h" });
+    ry.push([1962, 2085]);
+    return { parts, handle: "square", glass: "Черное", rx: [[0, 182], [668, 850]], ry };
+  })();
+  const D2_MODELS = {
+    "британия пг": D2_BRIT,
+    "британия по": { ...D2_BRIT, glass: "Сатин матовый", parts: D2_BRIT.parts.map((p) => p.k === "f" ? { k: "g", r: p.r } : p) },
+    "модерн lx2 по": D2_LX2,
+    "турин 1 пг": { parts: [{ k: "leaf", r: [75, 75, 775, 2075], mill: [190, 218, 660, 1948] }], handle: "round",
+      rx: [[0, 232], [618, 850]], ry: [[0, 262], [1904, 2085]] },
+  };
+  const d2Spec = (m) => m ? D2_MODELS[String(m.name || "").trim().toLowerCase().replace(/\s+/g, " ")] || null : null;
+
+  // Расчёт картинки. Функция самодостаточна: её текст уходит в фоновый поток
+  // (Worker), чтобы телефон не замирал; без Worker она работает на странице.
+  function d2Engine() {
+    const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+    // высота поверхности (мм) от расстояния до края детали
+    const FORM = {
+      raised: (e) => -9 * sm(e / 2.5) + (e > 11 ? 6.2 * clamp((e - 11) / 24, 0, 1) : 0) + (e > 35 ? 1.1 * sm((e - 35) / 1.5) : 0),
+      flat: (e) => -5 * sm(e / 2),
+      board: (e) => -2.5 * sm(e / 1.5),
+      mill: (e) => -3.2 * sm(e / 2.5) + 1.5 * sm((e - 7) / 2) + 1.1 * sm((e - 24) / 2) - 0.9 * sm((e - 33) / 1.5) + 1.5 * sm((e - 36) / 2),
+    };
+    // Растяжение под размер: жёсткие участки только сдвигаются.
+    const stretch = (rigid, total, d) => {
+      const soft = total - rigid.reduce((n, a) => n + a[1] - a[0], 0), k = (soft + d) / soft;
+      return (t) => {
+        let out = 0, at = 0;
+        for (const [a, b] of rigid) {
+          if (t <= a) return out + (t - at) * k;
+          out += (a - at) * k;
+          if (t <= b) return out + (t - a);
+          out += b - a; at = b;
+        }
+        return out + (t - at) * k;
+      };
+    };
+    const blur = (src, w, h, r) => {
+      const t = new Float32Array(w * h), o = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        let s = 0, n = 0; const q = y * w;
+        for (let x = -r; x < w; x++) {
+          if (x + r < w) { s += src[q + x + r]; n++; }
+          if (x - r - 1 >= 0) { s -= src[q + x - r - 1]; n--; }
+          if (x >= 0) t[q + x] = s / n;
+        }
+      }
+      const a = new Float64Array(w); let n = 0;
+      for (let y = -r; y < h; y++) {
+        if (y + r < h) { const q = (y + r) * w; for (let x = 0; x < w; x++) a[x] += t[q + x]; n++; }
+        if (y - r - 1 >= 0) { const q = (y - r - 1) * w; for (let x = 0; x < w; x++) a[x] -= t[q + x]; n--; }
+        if (y >= 0) { const q = y * w; for (let x = 0; x < w; x++) o[q + x] = a[x] / n; }
+      }
+      return o;
+    };
+    // Свет зависит только от чертежа и размера: при смене плёнки не считается.
+    const light = (spec, dw, dh, Q) => {
+      const mx = stretch(spec.rx, 850, dw), my = stretch(spec.ry, 2085, dh), FW = 850 + dw, FH = 2085 + dh;
+      const rect = (r) => [mx(r[0]), my(r[1]), mx(r[2]), my(r[3])];
+      const parts = spec.parts.map((p) => ({ ...p, r: rect(p.r), mill: p.mill ? rect(p.mill) : null }));
+      const W = Math.round(FW * Q), H = Math.round(FH * Q), N = W * H, h = new Float32Array(N), own = new Int8Array(N);
+      const xr = FW - 70, yb = FH - 10;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const X = (x + 0.5) / Q, Y = (y + 0.5) / Q, i = y * W + x;
+        if (X < 70 || X > xr || Y < 70) {            // наличник 70 мм
+          const side = X < 70 || X > xr, ei = side ? (X < 70 ? 70 - X : X - xr) : 70 - Y, eo = side ? Math.min(X, FW - X) : Y;
+          let z = 7 - 4 * (1 - sm(ei / 6)) - 3 * (1 - sm(eo / 4));
+          if (!side) { const j = Math.min(X - 70, xr - X); if (j < 1) z -= 1.2 * (1 - j); }
+          h[i] = z; own[i] = side ? (X < 70 ? -2 : -3) : -4;
+        } else if (X < 75 || X > FW - 75 || Y < 75) { // зазор
+          h[i] = Math.max(75 - X, X - (FW - 75), 75 - Y) > 2.2 ? -3 : -10; own[i] = -5;
+        } else if (Y >= yb) { h[i] = -14; own[i] = -6; } // щель до пола
+        else { const e = Math.min(X - 75, FW - 75 - X, Y - 75); h[i] = -1.2 * (1 - sm(e / 1.6)); own[i] = -1; }
+      }
+      parts.forEach((p, n) => {
+        const [a, b, c, d] = p.r, M = p.mill, y1 = Math.min(H, Math.round(d * Q)), x1 = Math.min(W, Math.round(c * Q));
+        for (let y = Math.round(b * Q); y < y1; y++) for (let x = Math.round(a * Q); x < x1; x++) {
+          const i = y * W + x, X = (x + 0.5) / Q, Y = (y + 0.5) / Q, e = Math.min(X - a, c - X, Y - b, d - Y);
+          own[i] = n;
+          if (p.k === "g") h[i] = d - b < 20 ? -2.5 * sm(e / 0.8) : -7 * sm(e);
+          else if (p.k === "f") h[i] = FORM[p.f](e);
+          else if (p.k !== "leaf" && e < 0.9) h[i] = Math.min(h[i], -0.9 * (1 - e / 0.9));
+          if (M) { const q = Math.min(X - M[0], M[2] - X, Y - M[1], M[3] - Y); if (q > 0) h[i] += FORM.mill(q); }
+        }
+      });
+      // Затенение впадин: мелкое — в полном размере, широкое — вчетверо меньшим.
+      const r0 = Math.max(1, Math.round(1.4 * Q)), a0 = blur(blur(h, W, H, r0), W, H, r0);
+      const w4 = W >> 2, h4 = H >> 2, s4 = new Float32Array(w4 * h4);
+      for (let y = 0; y < h4; y++) for (let x = 0; x < w4; x++) {
+        let s = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) s += h[(y * 4 + b) * W + x * 4 + a];
+        s4[y * w4 + x] = s / 16;
+      }
+      const q4 = Q / 4, r1 = Math.max(1, Math.round(4 * q4)), r2 = Math.max(1, Math.round(14 * q4));
+      const a1 = blur(blur(s4, w4, h4, r1), w4, h4, r1), a2 = blur(blur(s4, w4, h4, r2), w4, h4, r2);
+      const at = (f, x, y) => {
+        const fx = clamp((x - 1.5) / 4, 0, w4 - 1.001), fy = clamp((y - 1.5) / 4, 0, h4 - 1.001), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, o = iy * w4 + ix;
+        return (f[o] * (1 - tx) + f[o + 1] * tx) * (1 - ty) + (f[o + w4] * (1 - tx) + f[o + w4 + 1] * tx) * ty;
+      };
+      const L = [-0.5, -0.56, 0.66], lxy = Math.hypot(L[0], L[1]), up = L[2] / lxy, steps = [];
+      for (let s = 1; s <= 14; s++) { const t = s * 1.1; steps.push([Math.round(L[0] / lxy * t * Q), Math.round(L[1] / lxy * t * Q), t * up]); }
+      const k = new Float32Array(N);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, z = h[i], b0 = a0[i] - z, b1 = at(a1, x, y) - z, b2 = at(a2, x, y) - z;
+        const gx = (h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)]) * Q * 0.4;
+        const gy = (h[Math.min(H - 1, y + 1) * W + x] - h[Math.max(0, y - 1) * W + x]) * Q * 0.4;
+        const dif = gx || gy ? Math.max(0, (-gx * L[0] - gy * L[1] + L[2]) / Math.hypot(gx, gy, 1)) / L[2] : 1;
+        let sh = 0;
+        if (b1 > 0.25 || b0 > 0.15) for (const [dx, dy, u] of steps) {   // падающая тень
+          const X = x + dx, Y = y + dy;
+          if (X < 0 || Y < 0) break;
+          const q = h[Y * W + X] - z - u;
+          if (q > sh) sh = q;
+        }
+        const ao = 1 - clamp(b0 * 0.2, 0, 0.3) - clamp(b1 * 0.036, 0, 0.3) - clamp(b2 * 0.014, 0, 0.18);
+        let v = (0.46 + 0.54 * dif * (1 - 0.55 * sm(sh / 2.2))) * ao;
+        if (v > 1) v = 1 + (v - 1) * 0.7;
+        k[i] = v * (1.02 - 0.045 * y / H - 0.015 * x / W);
+      }
+      return { W, H, FW, FH, k, own, parts };
+    };
+    let last = null;
+    // job: { key, spec, dw, dh, Q, film: {v, h} | null, rgb, glass: {rgb, room, refl} }
+    return (job) => {
+      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q) }; }
+      const { W, H, FW, k, own, parts } = last.L, { Q, film, rgb, glass } = job, out = new Uint8ClampedArray(W * H * 4);
+      let seed = 11;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const off = parts.map(() => [rnd(), rnd()]), cas = { "-2": [0.13, 0.4], "-3": [0.62, 0.1], "-4": [0.3, 0.7], "-5": [0, 0], "-1": [0, 0] };
+      // плёнка и сдвиг для каждого владельца точки
+      const src = {};
+      for (let o = -5; o < parts.length; o++) {
+        const p = parts[o], t = !film ? null : (p ? p.grain === "h" || p.k === "p" : o === -4) ? film.h : film.v, f = p ? off[o] : cas[o];
+        src[o] = { t, x: t ? (f[0] * t.w) | 0 : 0, y: t ? (f[1] * t.h) | 0 : 0, g: p && p.k === "g" ? p : null };
+      }
+      let lum = rgb ? 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2] : 0;
+      if (film) { let s = 0, n = 0; const a = film.v.data; for (let j = 0; j < a.length; j += 404) { s += 0.3 * a[j] + 0.59 * a[j + 1] + 0.11 * a[j + 2]; n++; } lum = s / n; }
+      const level = lum > 238 ? 238 / lum : 1, G = glass.rgb, dark = (G[0] + G[1] + G[2]) / 3 < 90;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, j = i * 4, o = own[i];
+        if (o === -6) { out[j] = 20; out[j + 1] = 17; out[j + 2] = 14; out[j + 3] = 120; continue; }
+        const S = src[o];
+        let v = k[i], r, g, b;
+        if (S.g) {
+          const Y = y / Q, X = x / Q, u = (Y - S.g.r[1]) / (S.g.r[3] - S.g.r[1]);
+          // мягкие полосы отражения: у матового едва заметны, у глянца и зеркала видны
+          const s = Math.exp(-Math.pow((X - FW * 0.34 - Y * 0.05) / 90, 2)) * 0.6 + Math.exp(-Math.pow((X - FW * 0.66 - Y * 0.05) / 45, 2)) * 0.35;
+          const add = dark ? 46 * s : (glass.room * 60 + glass.refl * 40) * s - glass.room * 34 * u, m = dark ? 1 : 1.02 - 0.05 * (y / H) - 0.03 * u;
+          r = G[0] * m + add; g = G[1] * m + add; b = G[2] * m + add * 1.04;
+          v = dark ? 0.5 + 0.5 * Math.min(1, v) : 0.25 + 0.75 * Math.min(1.02, v / 0.93);
+        } else if (S.t) {
+          const t = S.t, q = (((y + S.y) % t.h) * t.w + (x + S.x) % t.w) * 4;
+          r = t.data[q]; g = t.data[q + 1]; b = t.data[q + 2]; v *= level;
+        } else { r = rgb[0]; g = rgb[1]; b = rgb[2]; v *= level; }
+        if (o === -5) v = Math.max(0.2, v * 0.72);
+        const c = Math.min(v, 1.25), a = v > 1 ? (v - 1) * 26 : 0;   // блик виден и на тёмной плёнке
+        out[j] = r * c + a; out[j + 1] = g * c + a; out[j + 2] = b * c + a; out[j + 3] = 255;
+      }
+      return { W, H, data: out };
+    };
+  }
+
+  // Ручка и петли — вектором поверх готовой двери.
+  function d2Hardware(cx, Q, FW, FH, kind) {
+    cx.save(); cx.scale(Q, Q);
+    const grad = (x0, y0, x1, y1, st) => { const g = cx.createLinearGradient(x0, y0, x1, y1); st.forEach(([a, c]) => g.addColorStop(a, c)); return g; };
+    const shade = (b, dx, dy, a) => { cx.shadowColor = `rgba(0,0,0,${a})`; cx.shadowBlur = b * Q; cx.shadowOffsetX = dx * Q; cx.shadowOffsetY = dy * Q; };
+    const plain = () => { cx.shadowColor = "transparent"; };
+    const box = (x, y, w, h, r) => { cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, w, h, r); else cx.rect(x, y, w, h); };
+    const steel = [[0, "#f4f5f6"], [0.35, "#c9cccf"], [0.6, "#8e9296"], [1, "#d9dbdd"]], xh = FW - 77;
+    for (const y of [330, FH - 350]) {
+      shade(3, 1, 2, 0.35); cx.fillStyle = grad(xh - 1, 0, xh + 9, 0, [[0, "#8b8f93"], [0.35, "#eceeef"], [0.7, "#a7abaf"], [1, "#6f7377"]]);
+      box(xh, y, 8, 118, 2.5); cx.fill(); plain();
+      cx.fillStyle = "rgba(0,0,0,.45)"; cx.fillRect(xh, y + 39, 8, 1); cx.fillRect(xh, y + 79, 8, 1);
+    }
+    const X = 118, Y = FH - 1005;
+    if (kind === "round") {
+      shade(9, 5, 8, 0.38); cx.fillStyle = grad(X - 26, Y - 26, X + 26, Y + 26, steel); cx.beginPath(); cx.arc(X, Y, 26, 0, 7); cx.fill(); plain();
+      cx.strokeStyle = "rgba(255,255,255,.7)"; cx.lineWidth = 1; cx.beginPath(); cx.arc(X, Y, 23.5, 2.4, 5.4); cx.stroke();
+      cx.fillStyle = grad(X - 13, Y - 13, X + 13, Y + 13, [[0, "#aeb2b6"], [1, "#f1f2f3"]]); cx.beginPath(); cx.arc(X, Y, 14, 0, 7); cx.fill();
+      shade(7, 4, 9, 0.4); cx.fillStyle = grad(0, Y - 10, 0, Y + 14, [[0, "#fbfbfc"], [0.3, "#d3d6d8"], [0.62, "#85898d"], [0.85, "#b9bdc0"], [1, "#7c8084"]]);
+      cx.beginPath(); cx.moveTo(X - 6, Y - 8); cx.bezierCurveTo(X + 30, Y - 12, X + 80, Y - 12, X + 128, Y + 3); cx.quadraticCurveTo(X + 133, Y + 5, X + 131, Y + 10);
+      cx.quadraticCurveTo(X + 129, Y + 15, X + 123, Y + 13); cx.bezierCurveTo(X + 80, Y + 3, X + 40, Y + 6, X - 4, Y + 9); cx.quadraticCurveTo(X - 13, Y + 2, X - 6, Y - 8); cx.fill();
+    } else {
+      shade(8, 5, 8, 0.36); cx.fillStyle = grad(X - 26, Y - 26, X + 26, Y + 26, steel); box(X - 26, Y - 26, 52, 52, 3); cx.fill(); plain();
+      cx.strokeStyle = "rgba(255,255,255,.75)"; cx.lineWidth = 1; cx.strokeRect(X - 24.5, Y - 24.5, 49, 49);
+      shade(7, 4, 9, 0.4); cx.fillStyle = grad(0, Y - 10, 0, Y + 10, [[0, "#fafafa"], [0.25, "#dcdee0"], [0.5, "#b3b7ba"], [0.52, "#8d9195"], [1, "#c2c5c8"]]);
+      box(X - 10, Y - 10, 138, 20, 2); cx.fill();
+    }
+    cx.restore();
+  }
+
+  let d2Worker = null, d2Local = null, d2Job = 0, d2ShownKey = "";
+  const d2Wait = new Map();
+  function d2Run(job) {
+    if (d2Worker === null) {
+      try {
+        const url = URL.createObjectURL(new Blob([`const run=(${d2Engine.toString()})();onmessage=(e)=>{try{const r=run(e.data);postMessage({id:e.data.id,r},[r.data.buffer])}catch(x){postMessage({id:e.data.id,err:String(x&&x.message||x)})}}`], { type: "text/javascript" }));
+        d2Worker = new Worker(url);
+        d2Worker.onmessage = (e) => { const w = d2Wait.get(e.data.id); d2Wait.delete(e.data.id); if (w) e.data.err ? w[1](new Error(e.data.err)) : w[0](e.data.r); };
+        d2Worker.onerror = () => { d2Worker = false; d2Wait.forEach((w) => w[1](new Error("worker"))); d2Wait.clear(); };
+      } catch (err) { d2Worker = false; }
+    }
+    if (!d2Worker) return new Promise((res) => setTimeout(() => res((d2Local = d2Local || d2Engine())(job)), 30));
+    return new Promise((res, rej) => { d2Wait.set(job.id, [res, rej]); d2Worker.postMessage(job); });
+  }
+  function d2Note(html) { document.getElementById("d2_note").innerHTML = html; }
+  function d2Drop() {   // ушли со страницы — память телефона свободна
+    d2Job++; d2ShownKey = ""; d2Local = null;
+    if (d2Worker) { d2Worker.terminate(); d2Wait.clear(); }
+    d2Worker = null;
+    const cv = document.getElementById("d2_canvas");
+    if (cv && cv.width) cv.width = cv.height = 0;
+  }
+  async function d2Show() {
+    const model = getModel(state.modelId), spec = d2Spec(model), cv = document.getElementById("d2_canvas"), cap = document.getElementById("d2_cap");
+    const w = Math.max(400, Number(state.width) || 800), h = Math.max(1000, Number(state.height) || 2000);
+    cap.textContent = model ? [model.name, state.color, `${h}×${w} мм`].filter(Boolean).join(" · ") : "";
+    if (!spec) {
+      d2Job++; cv.width = cv.height = 0; d2ShownKey = "";
+      const have = (DB.models || []).filter((m) => d2Spec(m));
+      d2Note("Чертежа этой модели пока нет." + (have.length ? "<br>Можно посмотреть:<br>" + have.map((m) => `<button type="button" data-d2="${esc(m.id)}">${esc(m.name)}</button>`).join("") : ""));
+      return;
+    }
+    // Стекло — из расчёта; «Глухая» у остеклённой модели — стекло чертежа.
+    const list = modelGlasses(model), gl = spec.glass ? list.find((g) => g.id === state.glassId && g.id !== "none") || list.find((g) => g.name === spec.glass) || null : null;
+    const gp = gl ? glassPaint(gl.id, gl.name, gl) : null;
+    const glass = gp ? { rgb: partsRgb(gp.fill), room: gp.room, refl: gp.refl } : { rgb: spec.glass === "Черное" ? [24, 24, 26] : [219, 226, 234], room: 0, refl: 0 };
+    const sw = DB.colorSwatches[state.color], href = sw ? sw.tileImage || sw.image || "" : "", adj = adjOf(state.color);
+    const Q = 2, key = [model.id, w, h].join("|"), full = [key, state.color, href.length, JSON.stringify(adj), JSON.stringify(glass)].join("|");
+    if (full === d2ShownKey) return;
+    const id = ++d2Job, stale = () => id !== d2Job;
+    d2Note("Рисую дверь…");
+    try {
+      let film = null, at = performance.now();
+      if (href) {
+        const pause = async () => { if (performance.now() - at > PAINT_SLICE_MS) { await new Promise((r) => setTimeout(r, 0)); at = performance.now(); } return stale(); };
+        film = await partsFilmSheets(await loadImageAsync(href), Q, Q, adj, pause);
+        if (!film || stale()) return;
+      }
+      const res = await d2Run({ id, key, spec, dw: w - 700, dh: h - 2000, Q, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass });
+      if (stale()) return;
+      cv.width = res.W; cv.height = res.H;
+      const cx = cv.getContext("2d");
+      cx.putImageData(new ImageData(res.data, res.W, res.H), 0, 0);
+      d2Hardware(cx, Q, w + 150, h + 85, spec.handle);
+      d2ShownKey = full;
+      d2Note("");
+    } catch (err) { if (!stale()) d2Note("Не получилось нарисовать дверь: " + esc(String(err && err.message || err))); }
+  }
+  // Кнопки «Можно посмотреть»: выбирают модель в расчёте, как если бы её
+  // выбрали там вручную.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-d2]");
+    const m = b && getModel(b.dataset.d2);
+    if (!m) return;
+    const pick = (n, v) => { if (n && n.value !== v) { n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); } };
+    pick(el.section, m.type); pick(el.model, m.id);
+    d2Show();
+  });
+
   // --- Чёткость сцены ------------------------------------------------------
   // Браузер рисует страницу под её обычный размер, а при увеличении пальцами
   // сначала растягивает готовое (муть) и перерисовывает рывком — картинка
@@ -9517,7 +9831,7 @@ const DB = {
   // кнопка у заголовка страницы — тексты текущей страницы
   // (.info-text[data-scope="view"]). Состояние не запоминается: при каждом
   // заходе всё свёрнуто, чтобы экран не занимали тексты, которые уже прочитаны.
-  const INFO_VIEW_IDS = ["viewCalc", "viewScene", "viewPrices", "viewOrder", "viewSpecHistory", "viewCompare", "viewCompareList", "viewTag", "viewTagList"];
+  const INFO_VIEW_IDS = ["viewCalc", "viewScene", "viewDraw", "viewPrices", "viewOrder", "viewSpecHistory", "viewCompare", "viewCompareList", "viewTag", "viewTagList"];
   function viewInfoNodes() {
     const out = [];
     INFO_VIEW_IDS.forEach((id) => {
@@ -9542,6 +9856,8 @@ const DB = {
   const BTN_HINTS = [
     ['.menu-item[data-view="calc"]', "Подобрать дверь и узнать цену"],
     ['.menu-item[data-view="scene"]', "Посмотреть дверь в комнате"],
+    ['.menu-item[data-view="draw"]', "Дверь по чертежу, без фото (проба)"],
+    ["#drawBackBtn", "Вернуться к цене, дверь не изменится"],
     ['.menu-item[data-view="order"]', "Список дверей для покупателя с итогом"],
     ['.menu-item[data-view="history"]', "Прошлые спецификации: открыть или исправить"],
     ['.menu-item[data-view="compare"]', "Наша цена рядом с ценами других продавцов"],
@@ -14443,6 +14759,8 @@ const DB = {
     // параметрами калькулятора, отдельно ничего выбирать не нужно.
     if (el.goToSceneBtn) el.goToSceneBtn.addEventListener("click", () => setView("scene"));
     if (el.sceneBackBtn) el.sceneBackBtn.addEventListener("click", () => setView("calc"));
+    document.getElementById("goToDrawBtn").addEventListener("click", () => setView("draw"));
+    document.getElementById("drawBackBtn").addEventListener("click", () => setView("calc"));
 
     // Полноэкранный просмотр двери в «2D картинка».
     const fsBtn = document.getElementById("s_fsBtn");
@@ -14929,6 +15247,8 @@ const DB = {
     const onCalc = el.viewCalc && !el.viewCalc.hidden;
     const hide = !onCalc || state.section === "погонаж" || state.section === "фурнитура" || isNo2d();
     el.goToSceneBtn.hidden = hide;
+    const d2b = document.getElementById("goToDrawBtn");
+    if (d2b) d2b.hidden = hide;
     // Пока кнопка стоит справа, заголовку отступ под кнопку меню не нужен:
     // место держит сама кнопка (см. .topbar.has-goto).
     const bar = document.getElementById("topbar");
@@ -14961,7 +15281,8 @@ const DB = {
   function setView(view) {
     // «Изменение цен» у сотрудника закрыто (см. applyRoleUI).
     if (view === "prices" && isStaff()) view = "calc";
-    if (view === "scene" && isNo2d()) view = "calc";
+    if ((view === "scene" || view === "draw") && isNo2d()) view = "calc";
+    if (view === "draw" && isStaff()) view = "calc";
     // См. DEFAULT_DOCUMENT_TITLE — вне «Спецификации» заголовок обычный,
     // renderOrderPage сам выставит нужный при входе на страницу.
     if (view !== "order" && view !== "compare") document.title = DEFAULT_DOCUMENT_TITLE;
@@ -14971,6 +15292,7 @@ const DB = {
     if (spb && view !== "order") spb.hidden = true;
     el.viewCalc.hidden = view !== "calc";
     el.viewScene.hidden = view !== "scene";
+    document.getElementById("viewDraw").hidden = view !== "draw";
     el.viewPrices.hidden = view !== "prices";
     el.viewOrder.hidden = view !== "order";
     el.viewSpecHistory.hidden = view !== "history";
@@ -14980,7 +15302,7 @@ const DB = {
     document.getElementById("viewCompareList").hidden = view !== "compareList";
     syncViewInfo();
     el.viewTitleText.textContent =
-      view === "prices" ? "Изменение цен" : view === "scene" ? "2D картинка" :
+      view === "prices" ? "Изменение цен" : view === "scene" ? "2D картинка" : view === "draw" ? "2D.1 картинка" :
       view === "order" ? "Спецификация" :
       view === "history" ? "Сохранённые спецификации" :
       view === "compare" ? "Сравнение" : view === "compareList" ? "Сохранённые сравнения" :
@@ -14989,6 +15311,7 @@ const DB = {
     el.menu.querySelectorAll(".menu-item").forEach((b) =>
       b.classList.toggle("active", b.dataset.view === view)
     );
+    if (view === "draw") d2Show(); else d2Drop();
     if (view === "calc") syncCalcWithModels();
     if (view === "prices") renderPriceEditor();
     if (view !== "scene") lensDrop();
