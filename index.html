@@ -128,6 +128,26 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .d2-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 240px; padding: 14px 10px 0;
   border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(#f3f1ec 0%, #e9e6df 97%, #cfc9be 97%, #ddd8ce 100%); }
 .d2-stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 76vh; margin-bottom: 6px; }
+.d2-stage canvas[hidden] { display: none; }
+.d2-stage.photo { padding: 0; background: none; border: none; min-height: 0; }
+.d2-photo { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+.d2-photo[hidden] { display: none; }
+.d2-photo > canvas:first-child { margin: 0; border-radius: 8px; }
+#d2_lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.d2-pt { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.d2-pt::after { content: ""; position: absolute; left: 13px; top: 13px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid #fff; background: #2f6fde; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.d2-pt.sel::after { background: #ff7a00; }
+.d2-stage #d2_loupe { position: absolute; top: 6px; left: 6px; width: 132px; height: 132px; max-width: none; max-height: none; margin: 0;
+  border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.5); pointer-events: none; }
+.d2-stage #d2_loupe.right { left: auto; right: 6px; }
+.d2-help { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.d2-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.d2-tools [hidden] { display: none; }
+.d2-tools button { flex: 1 1 auto; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; font-weight: 600; }
+.d2-tools button.d2-main { background: var(--accent); border-color: var(--accent); color: #fff; }
+.d2-light { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.d2-light input { width: 100%; }
 .d2-note { position: absolute; left: 12px; right: 12px; top: 40%; margin: 0; text-align: center; font-size: 15px; }
 .d2-note:empty { display: none; }
 .d2-note button { margin: 4px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--card-bg); color: var(--accent); font-weight: 600; }
@@ -2110,7 +2130,25 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
     <div id="viewDraw" hidden>
       <p class="scene-view-hint info-text" data-scope="view">Дверь нарисована по чертежу в миллиметрах, без фотографии. Модель, плёнка, стекло и размер — из расчёта.</p>
       <p class="d2-cap" id="d2_cap"></p>
-      <div class="d2-stage"><canvas id="d2_canvas" width="0" height="0" role="img" aria-label="Дверь по чертежу"></canvas><p class="d2-note" id="d2_note"></p></div>
+      <p class="scene-view-hint info-text" data-scope="view">«Фото покупателя»: загрузите снимок комнаты и поставьте четыре точки по углам старой двери — программа нарисует на её месте выбранную дверь. Снимок никуда не отправляется и в проекте не хранится.</p>
+      <div class="d2-stage" id="d2_stage"><canvas id="d2_canvas" width="0" height="0" role="img" aria-label="Дверь по чертежу"></canvas>
+        <!-- Примерка по фото покупателя (см. d2Compose): снимок с дверями,
+             поверх — линии и точки углов, лупа под пальцем. -->
+        <div class="d2-photo" id="d2_photo" hidden><canvas id="d2_pcanvas" width="0" height="0" role="img" aria-label="Дверь на фото покупателя"></canvas><svg id="d2_lines" preserveAspectRatio="none" aria-hidden="true"></svg><div id="d2_pts"></div><canvas id="d2_loupe" width="132" height="132" hidden></canvas></div>
+        <p class="d2-note" id="d2_note"></p></div>
+      <p class="d2-help" id="d2_help" hidden>Перетащите четыре точки на углы старой двери, по наружному краю наличника. Под пальцем — увеличение. Дверей несколько — «＋ Дверь».</p>
+      <div class="d2-tools" id="d2_tools">
+        <button type="button" id="d2_photoBtn">📷 Фото покупателя</button>
+        <button type="button" id="d2_addBtn" hidden>＋ Дверь</button>
+        <button type="button" id="d2_flipBtn" hidden>↔ Ручка</button>
+        <button type="button" id="d2_delBtn" hidden>🗑 Дверь</button>
+        <button type="button" id="d2_doneBtn" class="d2-main" hidden>✓ Готово</button>
+        <button type="button" id="d2_ptsBtn" hidden>✎ Точки</button>
+        <button type="button" id="d2_sendBtn" class="d2-main" hidden>📤 Отправить</button>
+        <button type="button" id="d2_noPhotoBtn" hidden>✕ Убрать фото</button>
+        <label class="d2-light" id="d2_lightRow" hidden><span>Свет двери <b id="d2_lightVal">100</b> %</span><input type="range" id="d2_light" min="70" max="120" step="2" value="100"></label>
+        <input type="file" id="d2_photoInput" accept="image/*" hidden>
+      </div>
       <button type="button" id="drawBackBtn" class="btn-goto">← Возврат на страницу расчёта</button>
     </div>
 
@@ -6368,13 +6406,18 @@ const DB = {
     d2Worker = null;
     const cv = document.getElementById("d2_canvas");
     if (cv && cv.width) cv.width = cv.height = 0;
+    d2DoorCv.width = d2DoorCv.height = 0;
+    d2CJob++;
+    const pc = document.getElementById("d2_pcanvas");
+    if (pc && pc.width) pc.width = pc.height = 0;   // сам снимок остаётся: вернулись — он на месте
   }
   async function d2Show() {
     const model = getModel(state.modelId), spec = d2Spec(model), cv = document.getElementById("d2_canvas"), cap = document.getElementById("d2_cap");
     const w = Math.max(400, Number(state.width) || 800), h = Math.max(1000, Number(state.height) || 2000);
     cap.textContent = model ? [model.name, state.color, `${h}×${w} мм`].filter(Boolean).join(" · ") : "";
     if (!spec) {
-      d2Job++; cv.width = cv.height = 0; d2ShownKey = "";
+      d2Job++; cv.width = cv.height = 0; d2DoorCv.width = d2DoorCv.height = 0; d2ShownKey = "";
+      d2Present();
       const have = (DB.models || []).filter((m) => d2Spec(m));
       d2Note("Чертежа этой модели пока нет." + (have.length ? "<br>Можно посмотреть:<br>" + have.map((m) => `<button type="button" data-d2="${esc(m.id)}">${esc(m.name)}</button>`).join("") : ""));
       return;
@@ -6397,14 +6440,239 @@ const DB = {
       }
       const res = await d2Run({ id, key, spec, dw: w - 700, dh: h - 2000, Q, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass });
       if (stale()) return;
-      cv.width = res.W; cv.height = res.H;
-      const cx = cv.getContext("2d");
+      d2DoorCv.width = res.W; d2DoorCv.height = res.H;
+      const cx = d2DoorCv.getContext("2d");
       cx.putImageData(new ImageData(res.data, res.W, res.H), 0, 0);
       d2Hardware(cx, Q, w + 150, h + 85, spec.handle);
       d2ShownKey = full;
       d2Note("");
+      d2Present();
     } catch (err) { if (!stale()) d2Note("Не получилось нарисовать дверь: " + esc(String(err && err.message || err))); }
   }
+  // ----- Примерка по фото покупателя --------------------------------------
+  // Снимок комнаты и четыре точки по углам старой двери (наружный край
+  // наличника). Готовая дверь «2D.1» ложится в эти углы с тем же наклоном
+  // (гомография), получает тень у стены и пола и свет комнаты. Снимок живёт
+  // только в памяти страницы: в проект не пишется и никуда не уходит.
+  // d2P: { base — холст снимка, doors: [{ q: 4 угла в долях кадра (лв, пв, пн, лн), flip }], sel, edit, light }
+  const d2DoorCv = document.createElement("canvas");
+  let d2P = null, d2CJob = 0;
+  const D2_PHOTO_MAX = 1600;
+  function d2Present() {
+    const cv = document.getElementById("d2_canvas"), on = !!d2P;
+    document.getElementById("d2_photo").hidden = !on;
+    cv.hidden = on;
+    document.getElementById("d2_stage").classList.toggle("photo", on);
+    if (on) d2Compose();
+    else if (d2DoorCv.width) { cv.width = d2DoorCv.width; cv.height = d2DoorCv.height; cv.getContext("2d").drawImage(d2DoorCv, 0, 0); }
+    d2ToolsSync();
+  }
+  function d2ToolsSync() {
+    const on = !!d2P, edit = on && d2P.edit, show = (id, v) => { document.getElementById(id).hidden = !v; };
+    show("d2_photoBtn", !on);
+    ["d2_addBtn", "d2_doneBtn"].forEach((id) => show(id, edit));
+    ["d2_flipBtn", "d2_delBtn"].forEach((id) => show(id, edit && d2P.doors.length > 0));
+    ["d2_ptsBtn", "d2_sendBtn", "d2_noPhotoBtn", "d2_lightRow"].forEach((id) => show(id, on && !edit));
+    show("d2_help", edit);
+    if (on) { document.getElementById("d2_light").value = d2P.light; document.getElementById("d2_lightVal").textContent = d2P.light; }
+    d2Overlay();
+  }
+  // Новая дверь — посередине кадра, в пропорции обычного блока.
+  function d2NewDoor(P) {
+    const W = P.base.width, H = P.base.height, h = 0.56, w = Math.min(0.5, h * H * 0.42 / W), n = P.doors.length;
+    const x = Math.min(0.98 - w, 0.5 - w / 2 + 0.06 * n), y = 0.24;
+    return { q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], flip: false };
+  }
+  // Линии и точки поверх снимка (только в режиме «Точки»).
+  function d2Overlay() {
+    const svg = document.getElementById("d2_lines"), box = document.getElementById("d2_pts");
+    if (!d2P || !d2P.edit) { svg.innerHTML = ""; box.innerHTML = ""; return; }
+    const W = d2P.base.width, H = d2P.base.height, k = W / Math.max(1, document.getElementById("d2_pcanvas").clientWidth || W);
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = d2P.doors.map((D, i) => `<polygon points="${D.q.map((p) => (p[0] * W).toFixed(1) + "," + (p[1] * H).toFixed(1)).join(" ")}" fill="none" stroke="${i === d2P.sel ? "#ff7a00" : "#2f6fde"}" stroke-width="${(2 * k).toFixed(1)}"/>`).join("");
+    box.innerHTML = d2P.doors.map((D, i) => D.q.map((p, j) => `<div class="d2-pt${i === d2P.sel ? " sel" : ""}" data-d="${i}" data-p="${j}" style="left:${p[0] * 100}%;top:${p[1] * 100}%"></div>`).join("")).join("");
+  }
+  // Цвет света комнаты: по стене вокруг двери. Оттенок берём наполовину,
+  // яркость — осторожно: тёмная стена не должна делать белую дверь серой.
+  function d2Tint(P, q) {
+    if (!P.data) P.data = P.base.getContext("2d").getImageData(0, 0, P.base.width, P.base.height);
+    const W = P.base.width, H = P.base.height, d = P.data.data, sum = [0, 0, 0];
+    let n = 0;
+    const cxq = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cyq = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+    const take = (a, b) => {   // точки снаружи ребра a–b, на 9 % дальше от середины двери
+      for (let t = 0.1; t < 0.95; t += 0.1) {
+        const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, X = Math.round(x + (x - cxq) * 0.18), Y = Math.round(y + (y - cyq) * 0.09);
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const j = (Y * W + X) * 4;
+        sum[0] += d[j]; sum[1] += d[j + 1]; sum[2] += d[j + 2]; n++;
+      }
+    };
+    take(q[0], q[1]); take(q[1], q[2]); take(q[3], q[0]);
+    if (!n) return [1, 1, 1].map((v) => v * P.light / 100);
+    const avg = sum.map((v) => v / n), m = Math.max(avg[0], avg[1], avg[2], 1), lum = 0.3 * avg[0] + 0.59 * avg[1] + 0.11 * avg[2];
+    const bright = (0.76 + 0.24 * Math.min(1, lum / 215)) * P.light / 100;
+    return avg.map((v) => (1 - 0.5 * (1 - v / m)) * bright);
+  }
+  // Одна дверь в свои четыре угла. stale() — расчёт устарел.
+  async function d2Place(cx, D, P, stale) {
+    const W = P.base.width, H = P.base.height, q = D.q.map((p) => [p[0] * W, p[1] * H]);
+    // гомография: (u, v) из единичного квадрата → точка кадра; нужна обратная
+    const M = [], v = [];
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, b], i) => {
+      const [x, y] = q[i];
+      M.push([a, b, 1, 0, 0, 0, -a * x, -b * x]); v.push(x);
+      M.push([0, 0, 0, a, b, 1, -a * y, -b * y]); v.push(y);
+    });
+    for (let i = 0; i < 8; i++) {   // метод Гаусса
+      let p = i;
+      for (let r = i + 1; r < 8; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+      [M[i], M[p]] = [M[p], M[i]]; [v[i], v[p]] = [v[p], v[i]];
+      if (Math.abs(M[i][i]) < 1e-9) return;   // точки на одной линии — рисовать нечего
+      for (let r = i + 1; r < 8; r++) { const f = M[r][i] / M[i][i]; for (let c = i; c < 8; c++) M[r][c] -= f * M[i][c]; v[r] -= f * v[i]; }
+    }
+    const h = new Array(8).fill(0);
+    for (let i = 7; i >= 0; i--) { let t = v[i]; for (let c = i + 1; c < 8; c++) t -= M[i][c] * h[c]; h[i] = t / M[i][i]; }
+    const det = h[0] * (h[4] - h[5] * h[7]) - h[1] * (h[3] - h[5] * h[6]) + h[2] * (h[3] * h[7] - h[4] * h[6]);
+    if (Math.abs(det) < 1e-9) return;
+    const I = [(h[4] - h[5] * h[7]) / det, (h[2] * h[7] - h[1]) / det, (h[1] * h[5] - h[2] * h[4]) / det,
+      (h[5] * h[6] - h[3]) / det, (h[0] - h[2] * h[6]) / det, (h[2] * h[3] - h[0] * h[5]) / det,
+      (h[3] * h[7] - h[4] * h[6]) / det, (h[1] * h[6] - h[0] * h[7]) / det, (h[0] * h[4] - h[1] * h[3]) / det];
+    const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const size = (len(q[0], q[1]) + len(q[3], q[2])) / 2, poly = (dx, dy) => { cx.beginPath(); q.forEach((p, i) => i ? cx.lineTo(p[0] + dx, p[1] + dy) : cx.moveTo(p[0] + dx, p[1] + dy)); cx.closePath(); };
+    // тень наличника на стене: широкая мягкая и узкая плотная
+    const sh = Math.max(1.5, size * 0.012);
+    cx.save(); cx.filter = `blur(${(sh * 1.6).toFixed(1)}px)`; cx.globalAlpha = 0.28; cx.fillStyle = "#000"; poly(sh * 0.7, sh); cx.fill(); cx.restore();
+    cx.save(); cx.filter = `blur(${(sh * 0.45).toFixed(1)}px)`; cx.globalAlpha = 0.33; cx.fillStyle = "#000"; poly(sh * 0.2, sh * 0.3); cx.fill(); cx.restore();
+    // дверь: заранее уменьшаем до двойного размера места, под щелью — тёмное
+    const tw = Math.max(8, Math.min(d2DoorCv.width, Math.round(Math.max(len(q[0], q[1]), len(q[3], q[2])) * 2)));
+    const th = Math.max(8, Math.min(d2DoorCv.height, Math.round(Math.max(len(q[0], q[3]), len(q[1], q[2])) * 2)));
+    const small = document.createElement("canvas");
+    small.width = tw; small.height = th;
+    const sx = small.getContext("2d");
+    sx.fillStyle = "#1c1712"; sx.fillRect(0, 0, tw, th);
+    sx.imageSmoothingQuality = "high";
+    if (D.flip) { sx.translate(tw, 0); sx.scale(-1, 1); }
+    sx.drawImage(shrinkImage(d2DoorCv, tw, th), 0, 0, tw, th);
+    const S = sx.getImageData(0, 0, tw, th).data, tint = d2Tint(P, q);
+    const x0 = Math.max(0, Math.floor(Math.min(q[0][0], q[1][0], q[2][0], q[3][0])) - 1), x1 = Math.min(W, Math.ceil(Math.max(q[0][0], q[1][0], q[2][0], q[3][0])) + 1);
+    const y0 = Math.max(0, Math.floor(Math.min(q[0][1], q[1][1], q[2][1], q[3][1])) - 1), y1 = Math.min(H, Math.ceil(Math.max(q[0][1], q[1][1], q[2][1], q[3][1])) + 1);
+    if (x1 - x0 < 2 || y1 - y0 < 2) return;
+    const id = cx.getImageData(x0, y0, x1 - x0, y1 - y0), o = id.data, bw = x1 - x0;
+    let at = performance.now();
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const X = x + 0.5, Y = y + 0.5, dd = I[6] * X + I[7] * Y + I[8], u = (I[0] * X + I[1] * Y + I[2]) / dd, w = (I[3] * X + I[4] * Y + I[5]) / dd;
+        const su = u * tw, sv = w * th;
+        if (su < -1 || sv < -1 || su > tw + 1 || sv > th + 1) continue;
+        // край двери — плавный, на одну точку кадра
+        const a = Math.min(1, Math.max(0, su / 2 + 0.5)) * Math.min(1, Math.max(0, (tw - su) / 2 + 0.5)) * Math.min(1, Math.max(0, sv / 2 + 0.5)) * Math.min(1, Math.max(0, (th - sv) / 2 + 0.5));
+        if (a <= 0) continue;
+        const fx = Math.min(tw - 1.001, Math.max(0, su - 0.5)), fy = Math.min(th - 1.001, Math.max(0, sv - 0.5)), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy;
+        const p = (iy * tw + ix) * 4, p2 = p + tw * 4, k = 1 - 0.1 * (w - 0.5), j = ((y - y0) * bw + (x - x0)) * 4;
+        for (let c = 0; c < 3; c++) {
+          const val = ((S[p + c] * (1 - tx) + S[p + 4 + c] * tx) * (1 - ty) + (S[p2 + c] * (1 - tx) + S[p2 + 4 + c] * tx) * ty) * tint[c] * k;
+          o[j + c] = o[j + c] * (1 - a) + val * a;
+        }
+      }
+      if ((y & 31) === 31 && performance.now() - at > PAINT_SLICE_MS) { await new Promise((res) => setTimeout(res, 0)); at = performance.now(); if (stale()) return; }
+    }
+    cx.putImageData(id, x0, y0);
+    // тёмная линия касания пола
+    cx.save(); cx.filter = `blur(${(sh * 0.5).toFixed(1)}px)`; cx.strokeStyle = "rgba(0,0,0,.45)"; cx.lineWidth = Math.max(1.5, sh * 0.6);
+    cx.beginPath(); cx.moveTo(q[3][0], q[3][1] + sh * 0.3); cx.lineTo(q[2][0], q[2][1] + sh * 0.3); cx.stroke(); cx.restore();
+  }
+  async function d2Compose() {
+    const P = d2P, out = document.getElementById("d2_pcanvas");
+    if (!P) return;
+    const id = ++d2CJob, stale = () => id !== d2CJob || P !== d2P;
+    const work = document.createElement("canvas");
+    work.width = P.base.width; work.height = P.base.height;
+    const cx = work.getContext("2d");
+    cx.drawImage(P.base, 0, 0);
+    // дальние (мелкие) двери — первыми, ближние — поверх
+    const order = P.doors.slice().sort((a, b) => Math.abs(a.q[2][1] - a.q[0][1]) - Math.abs(b.q[2][1] - b.q[0][1]));
+    if (d2DoorCv.width) for (const D of order) { await d2Place(cx, D, P, stale); if (stale()) return; }
+    out.width = work.width; out.height = work.height;
+    out.getContext("2d").drawImage(work, 0, 0);
+    d2Overlay();
+  }
+  {
+    const $ = (id) => document.getElementById(id), input = $("d2_photoInput");
+    $("d2_photoBtn").addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const f = input.files && input.files[0];
+      input.value = "";
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      try {
+        const im = await loadImageAsync(url), k = Math.min(1, D2_PHOTO_MAX / Math.max(im.naturalWidth, im.naturalHeight));
+        const base = document.createElement("canvas");
+        base.width = Math.max(8, Math.round(im.naturalWidth * k)); base.height = Math.max(8, Math.round(im.naturalHeight * k));
+        const bx = base.getContext("2d");
+        bx.imageSmoothingQuality = "high";
+        bx.drawImage(shrinkImage(im, base.width, base.height), 0, 0, base.width, base.height);
+        d2P = { base, data: null, doors: [], sel: 0, edit: true, light: 100 };
+        d2P.doors.push(d2NewDoor(d2P));
+        d2Present();
+      } catch (err) { alert("Не получилось открыть снимок. Попробуйте другой файл."); }
+      finally { URL.revokeObjectURL(url); }
+    });
+    const again = () => { d2ToolsSync(); d2Compose(); };
+    $("d2_addBtn").addEventListener("click", () => { d2P.doors.push(d2NewDoor(d2P)); d2P.sel = d2P.doors.length - 1; again(); });
+    $("d2_flipBtn").addEventListener("click", () => { const D = d2P.doors[d2P.sel]; if (D) { D.flip = !D.flip; again(); } });
+    $("d2_delBtn").addEventListener("click", () => { d2P.doors.splice(d2P.sel, 1); d2P.sel = Math.max(0, d2P.doors.length - 1); again(); });
+    $("d2_doneBtn").addEventListener("click", () => { d2P.edit = false; d2ToolsSync(); });
+    $("d2_ptsBtn").addEventListener("click", () => { d2P.edit = true; d2ToolsSync(); });
+    $("d2_noPhotoBtn").addEventListener("click", () => { if (!confirm("Убрать снимок? Точки придётся ставить заново.")) return; d2P = null; d2CJob++; d2Present(); });
+    $("d2_light").addEventListener("input", (e) => { $("d2_lightVal").textContent = e.target.value; });
+    $("d2_light").addEventListener("change", (e) => { if (d2P) { d2P.light = Number(e.target.value) || 100; d2Compose(); } });
+    $("d2_sendBtn").addEventListener("click", async () => {
+      const cv = $("d2_pcanvas");
+      if (!cv.width) return;
+      const blob = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.9));
+      if (!blob) return;
+      const m = getModel(state.modelId), name = "dver-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".jpg";
+      offerFile(blob, name, "Дверь на вашем фото", "Картинка готова: " + [m && m.name, state.color].filter(Boolean).join(", ") + ".", "image/jpeg");
+    });
+    // Точки: тянем пальцем; над снимком — лупа с перекрестьем, с той стороны,
+    // где нет пальца. Картинка пересчитывается, когда палец отпущен.
+    const pts = $("d2_pts"), loupe = $("d2_loupe");
+    let drag = null;
+    const at = (e) => { const r = $("d2_pcanvas").getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+    const showLoupe = (p) => {
+      const b = d2P.base, lx = loupe.getContext("2d"), z = 3, n = 132 / z;
+      loupe.hidden = false;
+      loupe.classList.toggle("right", p[0] < 0.5);
+      lx.fillStyle = "#222"; lx.fillRect(0, 0, 132, 132);
+      lx.imageSmoothingEnabled = false;
+      lx.drawImage(b, p[0] * b.width - n / 2, p[1] * b.height - n / 2, n, n, 0, 0, 132, 132);
+      lx.strokeStyle = "#ff7a00"; lx.lineWidth = 1.5;
+      lx.beginPath(); lx.moveTo(66, 40); lx.lineTo(66, 92); lx.moveTo(40, 66); lx.lineTo(92, 66); lx.stroke();
+    };
+    pts.addEventListener("pointerdown", (e) => {
+      const t = e.target.closest(".d2-pt");
+      if (!t || !d2P) return;
+      e.preventDefault();
+      drag = { d: Number(t.dataset.d), p: Number(t.dataset.p), id: e.pointerId, el: t };
+      if (d2P.sel !== drag.d) { d2P.sel = drag.d; d2Overlay(); drag.el = pts.querySelector(`.d2-pt[data-d="${drag.d}"][data-p="${drag.p}"]`); }
+      try { drag.el.setPointerCapture(e.pointerId); } catch (err) { }
+      showLoupe(d2P.doors[drag.d].q[drag.p]);
+    });
+    pts.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id || !d2P) return;
+      const p = at(e), D = d2P.doors[drag.d];
+      D.q[drag.p] = p;
+      drag.el.style.left = p[0] * 100 + "%"; drag.el.style.top = p[1] * 100 + "%";
+      const W = d2P.base.width, H = d2P.base.height, pg = $("d2_lines").children[drag.d];
+      if (pg) pg.setAttribute("points", D.q.map((c) => (c[0] * W).toFixed(1) + "," + (c[1] * H).toFixed(1)).join(" "));
+      showLoupe(p);
+    });
+    const end = (e) => { if (!drag || e.pointerId !== drag.id) return; drag = null; loupe.hidden = true; d2Compose(); };
+    pts.addEventListener("pointerup", end);
+    pts.addEventListener("pointercancel", end);
+    window.addEventListener("resize", d2Overlay);
+  }
+
   // Кнопки «Можно посмотреть»: выбирают модель в расчёте, как если бы её
   // выбрали там вручную.
   document.addEventListener("click", (e) => {
@@ -9858,6 +10126,14 @@ const DB = {
     ['.menu-item[data-view="scene"]', "Посмотреть дверь в комнате"],
     ['.menu-item[data-view="draw"]', "Дверь по чертежу, без фото (проба)"],
     ["#drawBackBtn", "Вернуться к цене, дверь не изменится"],
+    ["#d2_photoBtn", "Примерить дверь на снимке комнаты покупателя"],
+    ["#d2_addBtn", "Ещё одна дверь на этом же снимке"],
+    ["#d2_flipBtn", "Ручка выбранной двери — с другой стороны"],
+    ["#d2_delBtn", "Убрать выбранную дверь со снимка"],
+    ["#d2_doneBtn", "Спрятать точки и посмотреть картинку"],
+    ["#d2_ptsBtn", "Снова показать точки углов"],
+    ["#d2_sendBtn", "Отправить картинку покупателю или сохранить"],
+    ["#d2_noPhotoBtn", "Вернуться к двери без снимка"],
     ['.menu-item[data-view="order"]', "Список дверей для покупателя с итогом"],
     ['.menu-item[data-view="history"]', "Прошлые спецификации: открыть или исправить"],
     ['.menu-item[data-view="compare"]', "Наша цена рядом с ценами других продавцов"],
