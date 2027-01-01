@@ -6336,29 +6336,6 @@ const DB = {
       }
       // края света чуть сглажены (полмиллиметра): рисунок плёнки остаётся резким
       return { W, H, FW, FH, k: blur(k2, W, H, 1), own: own2, parts };
-      /*
-      const L = [-0.5, -0.56, 0.66], lxy = Math.hypot(L[0], L[1]), up = L[2] / lxy, steps = [];
-      for (let s = 1; s <= 14; s++) { const t = s * 1.1; steps.push([Math.round(L[0] / lxy * t * Q), Math.round(L[1] / lxy * t * Q), t * up]); }
-      const k = new Float32Array(N);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const i = y * W + x, z = h[i], b0 = a0[i] - z, b1 = at(a1, x, y) - z, b2 = at(a2, x, y) - z;
-        const gx = (h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)]) * Q * 0.4;
-        const gy = (h[Math.min(H - 1, y + 1) * W + x] - h[Math.max(0, y - 1) * W + x]) * Q * 0.4;
-        const dif = gx || gy ? Math.max(0, (-gx * L[0] - gy * L[1] + L[2]) / Math.hypot(gx, gy, 1)) / L[2] : 1;
-        let sh = 0;
-        if (b1 > 0.25 || b0 > 0.15) for (const [dx, dy, u] of steps) {   // падающая тень
-          const X = x + dx, Y = y + dy;
-          if (X < 0 || Y < 0) break;
-          const q = h[Y * W + X] - z - u;
-          if (q > sh) sh = q;
-        }
-        const ao = 1 - clamp(b0 * 0.2, 0, 0.3) - clamp(b1 * 0.036, 0, 0.3) - clamp(b2 * 0.014, 0, 0.18);
-        let v = (0.46 + 0.54 * dif * (1 - 0.55 * sm(sh / 2.2))) * ao;
-        if (v > 1) v = 1 + (v - 1) * 0.7;
-        k[i] = v * (1.02 - 0.045 * y / H - 0.015 * x / W);
-      }
-      return { W, H, FW, FH, k, own, parts };
-      */
     };
     let last = null;
     // job: { key, spec, dw, dh, Q, film: {v, h} | null, rgb, glass: {rgb, room, refl} }
