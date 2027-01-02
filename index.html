@@ -128,6 +128,7 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .d2-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 240px; padding: 14px 10px 0;
   border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(#f3f1ec 0%, #e9e6df 97%, #cfc9be 97%, #ddd8ce 100%); }
 .d2-stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 62vh; max-height: calc(100svh - 170px); margin-bottom: 6px; }   /* картинка целиком в экране, вместе с заголовком */
+.d2-stage.tuning canvas { max-height: 45vh; max-height: calc(100svh - 290px); }   /* открыты ползунки — дверь меньше, чтобы быть на экране вместе с ними */
 .d2-stage canvas[hidden] { display: none; }
 .d2-stage.photo { padding: 0; background: none; border: none; min-height: 0; }
 .d2-photo { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
@@ -6372,6 +6373,7 @@ const DB = {
     const view = (L, eye) => {
       const { W, H, FW, FH, Q, k, own, h } = L, N = W * H;
       const EX = (eye ? eye[0] : FW * 0.5) * Q, EY = (eye ? eye[1] : FH - 1560) * Q, ED = eye ? eye[2] : 2300;
+      const GAIN = eye ? 1.4 : 1;   // на снимке глубина показана сильнее настоящей: мелкая дверь иначе плоская
       // самая высокая точка вокруг (клетки 16 точек, запас 6 клеток): с неё луч начинает путь
       const B = 16, bw = Math.ceil(W / B), bh = Math.ceil(H / B), R = 6;
       let top = new Float32Array(bw * bh).fill(-99);
@@ -6390,8 +6392,8 @@ const DB = {
         const i = y * W + x;
         let j = i, t = -top[(y >> 4) * bw + (x >> 4)];
         if (-h[i] > t) {
-          let ux = (x - EX) / ED, uy = (y - EY) / ED;   // сдвиг в точках на 1 мм глубины
-          const sp = Math.hypot(ux, uy), lim = 2 * Q;
+          let ux = (x - EX) / ED * GAIN, uy = (y - EY) / ED * GAIN;   // сдвиг в точках на 1 мм глубины
+          const sp = Math.hypot(ux, uy), lim = 2 * Q * GAIN;
           if (sp > lim) { ux *= lim / sp; uy *= lim / sp; }
           const dt = Math.min(0.5, 0.7 / Math.max(sp, 1e-6));
           for (let n = 0; n < 200; n++, t += dt) {
@@ -6399,7 +6401,9 @@ const DB = {
             if (-h[j] <= t) break;
           }
         }
-        k2[i] = k[j]; own2[i] = own[i] === -6 ? -6 : own[j];
+        // чем сильнее дверь повёрнута к камере боком, тем темнее глубокое (паз)
+        const deep = eye ? 0.34 * Math.min(1, Math.hypot(x - EX, y - EY) / ED / Q / 1.2) * sm((-h[j] - 3) / 6) : 0;
+        k2[i] = k[j] * (1 - deep); own2[i] = own[i] === -6 ? -6 : own[j];
       }
       // края света сглажены (1 мм): рисунок плёнки остаётся резким
       return { key: eye ? eye.join(",") : "", k: blur(k2, W, H, 2), own: own2 };
@@ -6785,6 +6789,10 @@ const DB = {
     [["d2_lamp", "lamp"], ["d2_shade", "shade"]].forEach(([id, k]) => {
       $(id).addEventListener("input", (e) => { $(id + "Val").textContent = e.target.value; });
       $(id).addEventListener("change", (e) => { d2Tune[k] = Number(e.target.value); d2Show(); });   // дверь перерисовывается, когда ползунок отпустили
+    });
+    $("d2_tune").addEventListener("toggle", (e) => {   // ползунки открыты — дверь меньше и встаёт к верху экрана
+      $("d2_stage").classList.toggle("tuning", e.target.open);
+      if (e.target.open) requestAnimationFrame(() => $("d2_stage").scrollIntoView({ block: "start", behavior: "smooth" }));
     });
     $("d2_tuneReset").addEventListener("click", () => {
       d2Tune.lamp = d2Tune.shade = 100;
