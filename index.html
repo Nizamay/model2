@@ -17064,6 +17064,9 @@ const DB = {
       savePrices(); // сузить localStorage — часть фото теперь подтверждена в IndexedDB
       render();
       if (!el.viewPrices.hidden) renderPriceEditor();
+      // «2D.1» могла открыться раньше, чем подгрузились фото плёнки и модели
+      // (программа открывается на той странице, где её закрыли) — рисуем заново.
+      if (!document.getElementById("viewDraw").hidden) d2Show();
     });
   }
 
