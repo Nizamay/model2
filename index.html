@@ -6216,10 +6216,12 @@ const DB = {
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
     // высота поверхности (мм) от расстояния до края детали
     const FORM = {
-      // Филёнка с фигареей: у стойки паз 7 мм, от него скос ВВЕРХ к середине,
-      // середина на 1 мм ниже стойки. Глубина паза даёт широкую тень от стойки и
-      // царги на скосе — по ней читается толщина деталей (заказчик).
-      raised: (e) => -7 * sm(e / 6) + 5 * sm((e - 6) / 25) + 1.0 * sm((e - 31) / 3),
+      // Филёнка с фигареей, по снимку завода: у стойки почти отвесная стенка паза
+      // 6 мм, от неё ВОГНУТЫЙ скос (галтель) 27 мм — у стойки пологий, к середине
+      // круче, поэтому диагонали в углах короткие и «загнуты внутрь»; за
+      // скосом узкая канавка, дальше ровная середина (без валика: с ним края
+      // филёнки читались «с выступом»).
+      raised: (e) => -6 * sm(e / 1.5) + 5.6 * Math.pow(clamp((e - 1.5) / 26, 0, 1), 2.2) - 1.0 * Math.exp(-((e - 30.5) / 1.5) * ((e - 30.5) / 1.5)),
       flat: (e) => -5 * sm(e / 2),
       board: (e) => -2.5 * sm(e / 1.5),
       mill: (e) => -3.2 * sm(e / 2.5) + 1.5 * sm((e - 7) / 2) + 1.1 * sm((e - 24) / 2) - 0.9 * sm((e - 33) / 1.5) + 1.5 * sm((e - 36) / 2),
@@ -6300,36 +6302,43 @@ const DB = {
         const fx = clamp((x - 1.5) / 4, 0, w4 - 1.001), fy = clamp((y - 1.5) / 4, 0, h4 - 1.001), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, o = iy * w4 + ix;
         return (f[o] * (1 - tx) + f[o + 1] * tx) * (1 - ty) + (f[o + w4] * (1 - tx) + f[o + w4 + 1] * tx) * ty;
       };
-      // Свет — лампа перед дверью (а не «солнце»): каждая филёнка освещена
-      // по-своему — у левой светлее один скос, у правой другой, у верхних и
-      // нижних тоже разница, как на снимке завода (заказчик: «угол на всех
-      // филёнках видится по-разному»). Ровная поверхность при этом везде
-      // одинакова — меняется только рельеф. К лампе добавлен слабый верхний свет.
-      const LX = FW * 0.44, LY = FH * 0.4, LZ = 950, T = [-0.3, -0.62, 0.72], tl = Math.hypot(T[0], T[1]), up = 0.5, steps = [];   // тень шире света: лампа ближе, чем «солнце»
-      for (let s = 1; s <= 14; s++) { const t = s * 1.5; steps.push([Math.round(T[0] / tl * t * Q), Math.round(T[1] / tl * t * Q), t * up]); }
+      // Свет — боковой, справа (как от окна), на уровне глаз, чуть ниже верхней
+      // петли: так освещены снимки завода. Лучи идут полого, поэтому стойка и
+      // средник бросают на скос филёнки широкую мягкую тень, а белая полоса
+      // (отсвет плёнки) остаётся узкой — у середины филёнки, на стороне к свету.
+      // Сверху и снизу свет почти одинаков: нижний край филёнки не темнее
+      // верхнего. Ровная поверхность везде одинакова — меняется только рельеф.
+      // Тёмное ограничено (DARK): чёрная тень — «как от прожектора».
+      const LX = FW + 1900, LY = FH - 1650, LZ = 900, T = [0.28, -0.1, 0.95], DARK = 0.7;
       const k = new Float32Array(N);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x, z = h[i], b0 = a0[i] - z, b1 = at(a1, x, y) - z, b2 = at(a2, x, y) - z;
         const gx = (h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)]) * Q * 0.8;
         const gy = (h[Math.min(H - 1, y + 1) * W + x] - h[Math.max(0, y - 1) * W + x]) * Q * 0.8;
+        const lx = LX - (x + 0.5) / Q, ly = LY - (y + 0.5) / Q, lr = Math.hypot(lx, ly);
         let dif = 1;
         if (gx || gy) {
-          const lx = LX - (x + 0.5) / Q, ly = LY - (y + 0.5) / Q, ll = Math.hypot(lx, ly, LZ), nl = Math.hypot(gx, gy, 1);
+          const ll = Math.hypot(lr, LZ), nl = Math.hypot(gx, gy, 1);
           const lamp = Math.max(0, (-gx * lx - gy * ly + LZ) / (nl * ll)) / (LZ / ll);
           const top = Math.max(0, (-gx * T[0] - gy * T[1] + T[2]) / nl) / T[2];
-          dif = 0.62 * lamp + 0.38 * top;
+          dif = 0.6 * lamp + 0.4 * top;
         }
         let sh = 0;
-        if (b1 > 0.25 || b0 > 0.15) for (const [dx, dy, u] of steps) {   // падающая тень — мягкая и неглубокая
-          const X = x + dx, Y = y + dy;
-          if (X < 0 || Y < 0) break;
-          const q = h[Y * W + X] - z - u;
-          if (q > sh) sh = q;
+        if ((b1 > 0.25 || b0 > 0.15) && lr > 1) {   // падающая тень — мягкая и неглубокая
+          const ux = lx / lr, uy = ly / lr, up = LZ / lr;
+          for (let s = 1; s <= 14; s++) {
+            const t = s * 1.6, X = x + Math.round(ux * t * Q), Y = y + Math.round(uy * t * Q);
+            if (X < 0 || Y < 0 || X >= W || Y >= H) break;
+            const q = h[Y * W + X] - z - t * up;
+            if (q > sh) sh = q;
+          }
         }
-        const ao = 1 - clamp(b0 * 0.05, 0, 0.1) - clamp(b1 * 0.02, 0, 0.18) - clamp(b2 * 0.008, 0, 0.1);
-        let v = (0.25 + 0.75 * dif * (1 - 0.32 * sm(sh / 4))) * ao;
-        if (v > 1) v = 1 + (v - 1) * 0.7;
-        k[i] = v * (1.02 - 0.045 * y / H - 0.015 * x / W);
+        const ao = 1 - clamp(b0 * 0.035, 0, 0.07) - clamp(b1 * 0.015, 0, 0.12) - clamp(b2 * 0.006, 0, 0.07);
+        let v = (0.3 + 0.7 * dif * (1 - 0.42 * sm(sh / 3))) * ao;
+        if (v > 1) v = Math.min(1.2, 1 + (v - 1) * 0.85);   // отсвет не ярче 1,2: иначе у наличника белая линия
+        else if (v < 0.9) v = Math.max(DARK, 0.9 - (0.9 - v) * 0.6);
+        if (own[i] === -5 || own[i] === -6) v = Math.min(v, (0.25 + 0.75 * dif) * ao);   // зазор и щель остаются тёмными
+        k[i] = v * (1.02 - 0.04 * clamp((lr - (LX - FW)) / FW, 0, 1.3));
       }
       // Взгляд с уровня глаз, с 2,3 м: углублённое видно со сдвигом — у филёнок
       // выше глаз шире верхний скос, ниже глаз — нижний, слева и справа — свои.
@@ -6392,22 +6401,22 @@ const DB = {
     const box = (x, y, w, h, r) => { cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, w, h, r); else cx.rect(x, y, w, h); };
     const steel = [[0, "#f4f5f6"], [0.35, "#c9cccf"], [0.6, "#8e9296"], [1, "#d9dbdd"]], xh = FW - 77;
     for (const y of [330, FH - 350]) {
-      shade(3, 1, 2, 0.35); cx.fillStyle = grad(xh - 1, 0, xh + 9, 0, [[0, "#8b8f93"], [0.35, "#eceeef"], [0.7, "#a7abaf"], [1, "#6f7377"]]);
+      shade(3, -1, 1.5, 0.3); cx.fillStyle = grad(xh - 1, 0, xh + 9, 0, [[0, "#8b8f93"], [0.35, "#eceeef"], [0.7, "#a7abaf"], [1, "#6f7377"]]);
       box(xh, y, 8, 118, 2.5); cx.fill(); plain();
       cx.fillStyle = "rgba(0,0,0,.45)"; cx.fillRect(xh, y + 39, 8, 1); cx.fillRect(xh, y + 79, 8, 1);
     }
     const X = 118, Y = FH - 1005;
     if (kind === "round") {
-      shade(9, 5, 8, 0.38); cx.fillStyle = grad(X - 26, Y - 26, X + 26, Y + 26, steel); cx.beginPath(); cx.arc(X, Y, 26, 0, 7); cx.fill(); plain();
+      shade(9, -5, 7, 0.32); cx.fillStyle = grad(X - 26, Y - 26, X + 26, Y + 26, steel); cx.beginPath(); cx.arc(X, Y, 26, 0, 7); cx.fill(); plain();
       cx.strokeStyle = "rgba(255,255,255,.7)"; cx.lineWidth = 1; cx.beginPath(); cx.arc(X, Y, 23.5, 2.4, 5.4); cx.stroke();
       cx.fillStyle = grad(X - 13, Y - 13, X + 13, Y + 13, [[0, "#aeb2b6"], [1, "#f1f2f3"]]); cx.beginPath(); cx.arc(X, Y, 14, 0, 7); cx.fill();
-      shade(7, 4, 9, 0.4); cx.fillStyle = grad(0, Y - 10, 0, Y + 14, [[0, "#fbfbfc"], [0.3, "#d3d6d8"], [0.62, "#85898d"], [0.85, "#b9bdc0"], [1, "#7c8084"]]);
+      shade(7, -4, 8, 0.34); cx.fillStyle = grad(0, Y - 10, 0, Y + 14, [[0, "#fbfbfc"], [0.3, "#d3d6d8"], [0.62, "#85898d"], [0.85, "#b9bdc0"], [1, "#7c8084"]]);
       cx.beginPath(); cx.moveTo(X - 6, Y - 8); cx.bezierCurveTo(X + 30, Y - 12, X + 80, Y - 12, X + 128, Y + 3); cx.quadraticCurveTo(X + 133, Y + 5, X + 131, Y + 10);
       cx.quadraticCurveTo(X + 129, Y + 15, X + 123, Y + 13); cx.bezierCurveTo(X + 80, Y + 3, X + 40, Y + 6, X - 4, Y + 9); cx.quadraticCurveTo(X - 13, Y + 2, X - 6, Y - 8); cx.fill();
     } else {
-      shade(8, 5, 8, 0.36); cx.fillStyle = grad(X - 26, Y - 26, X + 26, Y + 26, steel); box(X - 26, Y - 26, 52, 52, 3); cx.fill(); plain();
+      shade(8, -5, 7, 0.32); cx.fillStyle = grad(X - 26, Y - 26, X + 26, Y + 26, steel); box(X - 26, Y - 26, 52, 52, 3); cx.fill(); plain();
       cx.strokeStyle = "rgba(255,255,255,.75)"; cx.lineWidth = 1; cx.strokeRect(X - 24.5, Y - 24.5, 49, 49);
-      shade(7, 4, 9, 0.4); cx.fillStyle = grad(0, Y - 10, 0, Y + 10, [[0, "#fafafa"], [0.25, "#dcdee0"], [0.5, "#b3b7ba"], [0.52, "#8d9195"], [1, "#c2c5c8"]]);
+      shade(7, -4, 8, 0.34); cx.fillStyle = grad(0, Y - 10, 0, Y + 10, [[0, "#fafafa"], [0.25, "#dcdee0"], [0.5, "#b3b7ba"], [0.52, "#8d9195"], [1, "#c2c5c8"]]);
       box(X - 10, Y - 10, 138, 20, 2); cx.fill();
     }
     cx.restore();
