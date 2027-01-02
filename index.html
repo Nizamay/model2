@@ -2157,7 +2157,7 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
       <!-- Проба: подбор света «на глаз». Значения живут до закрытия страницы. -->
       <details class="d2-tune" id="d2_tune">
         <summary>💡 Свет и тень</summary>
-        <label class="d2-light"><span>Яркость лампы <b id="d2_lampVal">100</b> %</span><input type="range" id="d2_lamp" min="40" max="180" step="5" value="100"></label>
+        <label class="d2-light"><span>Яркость лампы <b id="d2_lampVal">100</b> %</span><input type="range" id="d2_lamp" min="0" max="180" step="5" value="100"></label>
         <label class="d2-light"><span>Плотность тени <b id="d2_shadeVal">100</b> %</span><input type="range" id="d2_shade" min="0" max="200" step="5" value="100"></label>
         <button type="button" id="d2_tuneReset">↺ Как было (100 % и 100 %)</button>
       </details>
@@ -6333,7 +6333,7 @@ const DB = {
           const ll = Math.hypot(lr, LZ), nl = Math.hypot(gx, gy, 1);
           const lamp = Math.max(0, (-gx * lx - gy * ly + LZ) / (nl * ll)) / (LZ / ll);
           const top = Math.max(0, (-gx * T[0] - gy * T[1] + T[2]) / nl) / T[2];
-          dif = 1 + (0.6 * lamp + 0.4 * top - 1) * LAMP;
+          dif = 0.6 * lamp + 0.4 * top;
         }
         // Падающая тень — широкая и мягкая: от лампы (сбоку) и от верхнего
         // света (от царги на верхний скос). По ширине тени видно, что филёнка
@@ -6356,6 +6356,9 @@ const DB = {
         }
         const ao = 1 - SHADE * (clamp(b0 * 0.035, 0, 0.07) + clamp(b1 * 0.015, 0, 0.12) + clamp(b2 * 0.006, 0, 0.07));
         let v = (0.3 + 0.7 * dif * (1 - Math.min(0.9, 0.5 * SHADE) * sm(sh / 3)) * (1 - Math.min(0.8, 0.34 * SHADE) * sm(st / 3))) * ao;
+        // Лампа меняет только отсвет — там, где тени нет. Тёмные грани и тени
+        // от неё не зависят: за них отвечает одна «Плотность тени».
+        if (dif > 1 && LAMP !== 1) v = Math.max(v + 0.7 * (dif - 1) * (LAMP - 1) * (1 - sm(sh / 3)) * (1 - sm(st / 3)) * (1 - sm((1 - ao) * 12)), LAMP < 1 ? Math.min(v, 1) : 0);
         if (v > 1) v = Math.min(1 + 0.2 * Math.max(1, LAMP), 1 + (v - 1) * 0.85);   // отсвет не ярче 1,2: иначе у наличника белая линия
         else if (v < 0.9) v = Math.max(DARK, 0.9 - (0.9 - v) * 0.6);
         if (own[i] === -5 || own[i] === -6) v = Math.min(v, (0.25 + 0.75 * dif) * ao);   // зазор и щель остаются тёмными
