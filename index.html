@@ -127,7 +127,7 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .d2-cap { margin: 0 0 8px; font-size: 14px; font-weight: 600; text-align: center; }
 .d2-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 240px; padding: 14px 10px 0;
   border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(#f3f1ec 0%, #e9e6df 97%, #cfc9be 97%, #ddd8ce 100%); }
-.d2-stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 76vh; margin-bottom: 6px; }
+.d2-stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 62vh; max-height: calc(100svh - 170px); margin-bottom: 6px; }   /* картинка целиком в экране, вместе с заголовком */
 .d2-stage canvas[hidden] { display: none; }
 .d2-stage.photo { padding: 0; background: none; border: none; min-height: 0; }
 .d2-photo { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
@@ -6314,14 +6314,13 @@ const DB = {
         const fx = clamp((x - 1.5) / 4, 0, w4 - 1.001), fy = clamp((y - 1.5) / 4, 0, h4 - 1.001), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, o = iy * w4 + ix;
         return (f[o] * (1 - tx) + f[o + 1] * tx) * (1 - ty) + (f[o + w4] * (1 - tx) + f[o + w4 + 1] * tx) * ty;
       };
-      // Свет — боковой, справа (как от окна), на уровне глаз, чуть ниже верхней
-      // петли: так освещены снимки завода. Лучи идут полого, поэтому стойка и
+      // Свет — сбоку и сверху: лампа справа от двери, на 300 мм выше полотна
+      // (по слову заказчика). Лучи идут полого, поэтому стойка, царга и
       // средник бросают на скос филёнки широкую мягкую тень, а белая полоса
       // (отсвет плёнки) остаётся узкой — у середины филёнки, на стороне к свету.
-      // Сверху и снизу свет почти одинаков: нижний край филёнки не темнее
-      // верхнего. Ровная поверхность везде одинакова — меняется только рельеф.
+      // Ровная поверхность везде одинакова — меняется только рельеф.
       // Тёмное ограничено (DARK): чёрная тень — «как от прожектора».
-      const LX = FW + 1900, LY = FH - 1650, LZ = 900, T = [0.28, -0.1, 0.95], DARK = clamp(1 - 0.3 * SHADE, 0.4, 1);
+      const LX = FW + 1900, LY = -225, LZ = 900, T = [0.28, -0.1, 0.95], DARK = clamp(1 - 0.3 * SHADE, 0.4, 1);
       const k = new Float32Array(N);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x, z = h[i], b0 = a0[i] - z, b1 = at(a1, x, y) - z, b2 = at(a2, x, y) - z;
