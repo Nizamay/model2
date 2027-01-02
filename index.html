@@ -6273,7 +6273,6 @@ const DB = {
     };
     // Свет зависит только от чертежа и размера: при смене плёнки не считается.
     const light = (spec, dw, dh, Q, LAMP, SHADE) => {   // LAMP, SHADE — ползунки «Яркость лампы» и «Плотность тени», 1 — обычные
-      SHADE *= 1.35;   // тень глубже (заказчик): 100 % на ползунке — прежние 135 %
       const mx = stretch(spec.rx, 850, dw), my = stretch(spec.ry, 2085, dh), FW = 850 + dw, FH = 2085 + dh;
       const rect = (r) => [mx(r[0]), my(r[1]), mx(r[2]), my(r[3])];
       const parts = spec.parts.map((p) => ({ ...p, r: rect(p.r), mill: p.mill ? rect(p.mill) : null }));
@@ -6374,6 +6373,7 @@ const DB = {
     const view = (L, eye) => {
       const { W, H, FW, FH, Q, k, own, h } = L, N = W * H;
       const EX = (eye ? eye[0] : FW * 0.5) * Q, EY = (eye ? eye[1] : FH - 1560) * Q, ED = eye ? eye[2] : 2300;
+      const GAIN = eye ? 1.4 : 1;   // на снимке глубина показана сильнее настоящей: мелкая дверь иначе плоская
       // самая высокая точка вокруг (клетки 16 точек, запас 6 клеток): с неё луч начинает путь
       const B = 16, bw = Math.ceil(W / B), bh = Math.ceil(H / B), R = 6;
       let top = new Float32Array(bw * bh).fill(-99);
@@ -6392,8 +6392,8 @@ const DB = {
         const i = y * W + x;
         let j = i, t = -top[(y >> 4) * bw + (x >> 4)];
         if (-h[i] > t) {
-          let ux = (x - EX) / ED, uy = (y - EY) / ED;   // сдвиг в точках на 1 мм глубины
-          const sp = Math.hypot(ux, uy), lim = 2 * Q;
+          let ux = (x - EX) / ED * GAIN, uy = (y - EY) / ED * GAIN;   // сдвиг в точках на 1 мм глубины
+          const sp = Math.hypot(ux, uy), lim = 2 * Q * GAIN;
           if (sp > lim) { ux *= lim / sp; uy *= lim / sp; }
           const dt = Math.min(0.5, 0.7 / Math.max(sp, 1e-6));
           for (let n = 0; n < 200; n++, t += dt) {
@@ -6401,7 +6401,9 @@ const DB = {
             if (-h[j] <= t) break;
           }
         }
-        k2[i] = k[j]; own2[i] = own[i] === -6 ? -6 : own[j];
+        // чем сильнее дверь повёрнута к камере боком, тем темнее глубокое (паз)
+        const deep = eye ? 0.34 * Math.min(1, Math.hypot(x - EX, y - EY) / ED / Q / 1.2) * sm((-h[j] - 3) / 6) : 0;
+        k2[i] = k[j] * (1 - deep); own2[i] = own[i] === -6 ? -6 : own[j];
       }
       // края света сглажены (1 мм): рисунок плёнки остаётся резким
       return { key: eye ? eye.join(",") : "", k: blur(k2, W, H, 2), own: own2 };
