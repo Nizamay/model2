@@ -6363,22 +6363,54 @@ const DB = {
         if (own[i] === -5 || own[i] === -6) v = Math.min(v, (0.25 + 0.75 * dif) * ao);   // зазор и щель остаются тёмными
         k[i] = v * (1.02 - 0.04 * clamp((lr - (LX - FW)) / FW, 0, 1.3));
       }
-      // Взгляд с уровня глаз, с 2,3 м: углублённое видно со сдвигом — у филёнок
-      // выше глаз шире верхний скос, ниже глаз — нижний, слева и справа — свои.
-      const EX = FW * 0.5 * Q, EY = (FH - 1560) * Q, ED = 2300, k2 = new Float32Array(N), own2 = new Int8Array(N);
+      return { W, H, FW, FH, Q, k, own, h, parts };
+    };
+    // Взгляд. Обычный — с уровня глаз, с 2,3 м, напротив середины двери;
+    // в примерке — оттуда, где стояла камера (eye: [x, y, расстояние], мм).
+    // Луч от глаза идёт вглубь, пока не упрётся в поверхность: ближняя к
+    // глазу стенка углубления прячется за краем, дальняя открывается шире.
+    const view = (L, eye) => {
+      const { W, H, FW, FH, Q, k, own, h } = L, N = W * H;
+      const EX = (eye ? eye[0] : FW * 0.5) * Q, EY = (eye ? eye[1] : FH - 1560) * Q, ED = eye ? eye[2] : 2300;
+      // самая высокая точка вокруг (клетки 16 точек, запас 6 клеток): с неё луч начинает путь
+      const B = 16, bw = Math.ceil(W / B), bh = Math.ceil(H / B), R = 6;
+      let top = new Float32Array(bw * bh).fill(-99);
+      for (let y = 0; y < H; y++) { const q = (y >> 4) * bw; for (let x = 0; x < W; x++) { const v = h[y * W + x]; if (v > top[q + (x >> 4)]) top[q + (x >> 4)] = v; } }
+      for (let pass = 0; pass < 2; pass++) {
+        const o = new Float32Array(bw * bh);
+        for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+          let m = -99;
+          for (let d = -R; d <= R; d++) { const X = pass ? x : x + d, Y = pass ? y + d : y; if (X >= 0 && Y >= 0 && X < bw && Y < bh && top[Y * bw + X] > m) m = top[Y * bw + X]; }
+          o[y * bw + x] = m;
+        }
+        top = o;
+      }
+      const k2 = new Float32Array(N), own2 = new Int8Array(N);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const i = y * W + x, d = -h[i] / ED;
-        const j = d ? clamp(Math.round(y + (y - EY) * d), 0, H - 1) * W + clamp(Math.round(x + (x - EX) * d), 0, W - 1) : i;
+        const i = y * W + x;
+        let j = i, t = -top[(y >> 4) * bw + (x >> 4)];
+        if (-h[i] > t) {
+          let ux = (x - EX) / ED, uy = (y - EY) / ED;   // сдвиг в точках на 1 мм глубины
+          const sp = Math.hypot(ux, uy), lim = 2 * Q;
+          if (sp > lim) { ux *= lim / sp; uy *= lim / sp; }
+          const dt = Math.min(0.5, 0.7 / Math.max(sp, 1e-6));
+          for (let n = 0; n < 200; n++, t += dt) {
+            j = clamp(Math.round(y + uy * t), 0, H - 1) * W + clamp(Math.round(x + ux * t), 0, W - 1);
+            if (-h[j] <= t) break;
+          }
+        }
         k2[i] = k[j]; own2[i] = own[i] === -6 ? -6 : own[j];
       }
       // края света сглажены (1 мм): рисунок плёнки остаётся резким
-      return { W, H, FW, FH, k: blur(k2, W, H, 2), own: own2, parts };
+      return { key: eye ? eye.join(",") : "", k: blur(k2, W, H, 2), own: own2 };
     };
     let last = null;
     // job: { key, spec, dw, dh, Q, film: {v, h} | null, rgb, glass: {rgb, room, refl} }
     return (job) => {
-      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q, job.lamp == null ? 1 : job.lamp, job.shade == null ? 1 : job.shade) }; }
-      const { W, H, FW, k, own, parts } = last.L, { Q, film, rgb, glass } = job, out = new Uint8ClampedArray(W * H * 4);
+      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q, job.lamp == null ? 1 : job.lamp, job.shade == null ? 1 : job.shade), V: null }; }
+      const vk = job.eye ? job.eye.join(",") : "";
+      if (!last.V || last.V.key !== vk) { last.V = null; last.V = view(last.L, job.eye || null); }
+      const { W, H, FW, parts } = last.L, { k, own } = last.V, { Q, film, rgb, glass } = job, out = new Uint8ClampedArray(W * H * 4);
       let seed = 11;
       const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
       const off = parts.map(() => [rnd(), rnd()]), cas = { "-2": [0.13, 0.4], "-3": [0.62, 0.1], "-4": [0.3, 0.7], "-5": [0, 0], "-1": [0, 0] };
@@ -6467,9 +6499,67 @@ const DB = {
     const cv = document.getElementById("d2_canvas");
     if (cv && cv.width) cv.width = cv.height = 0;
     d2DoorCv.width = d2DoorCv.height = 0;
+    d2View = null; d2Views.clear();
     d2CJob++;
     const pc = document.getElementById("d2_pcanvas");
     if (pc && pc.width) pc.width = pc.height = 0;   // сам снимок остаётся: вернулись — он на месте
+  }
+  // Дверь под взгляд камеры (примерка): d2View — последнее задание движку,
+  // d2Views — готовые картинки по взглядам (не больше трёх).
+  let d2View = null, d2VJob = 0;
+  const d2Views = new Map();
+  async function d2DoorAt(eye) {
+    const V = d2View, key = eye.join(",");
+    if (!V) return d2DoorCv;
+    if (d2Views.has(key)) return d2Views.get(key);
+    try {
+      const res = await d2Run({ ...V.job, id: "v" + (++d2VJob), eye });
+      if (V !== d2View) return d2DoorCv;
+      const cv = document.createElement("canvas");
+      cv.width = res.W; cv.height = res.H;
+      const cx = cv.getContext("2d");
+      cx.putImageData(new ImageData(res.data, res.W, res.H), 0, 0);
+      d2Hardware(cx, V.job.Q, V.FW, V.FH, V.handle);
+      // на снимке дверь мелкая: храним вдвое меньше — память телефона цела
+      const half = document.createElement("canvas");
+      half.width = cv.width >> 1; half.height = cv.height >> 1;
+      const hx = half.getContext("2d");
+      hx.imageSmoothingQuality = "high"; hx.drawImage(cv, 0, 0, half.width, half.height);
+      cv.width = cv.height = 0;
+      if (d2Views.size >= 3) { const old = d2Views.keys().next().value; d2Views.get(old).width = 0; d2Views.delete(old); }
+      d2Views.set(key, half);
+      return half;
+    } catch (err) { return d2DoorCv; }
+  }
+  // Где стояла камера: из четырёх углов двери (h — гомография «единичный
+  // квадрат → кадр»). Фокус кадра находим из того, что стороны двери
+  // перпендикулярны; не вышло — берём обычный для телефона. Ответ — в мм
+  // чертежа: [x, y, расстояние до двери], округлён, чтобы не считать зря.
+  function d2Eye(h, W, H, FW, FH, flip) {
+    const cx = W / 2, cy = H / 2, L = Math.max(W, H);
+    const col = (x, y, z, k) => [(x - cx * z) / k, (y - cy * z) / k, z / k];
+    const a = col(h[0], h[3], h[6], FW), b = col(h[1], h[4], h[7], FH), t = col(h[2], h[5], 1, 1);
+    const na = Math.hypot(a[0], a[1]) || 1, nb = Math.hypot(b[0], b[1]) || 1, za = a[2] / na * L, zb = b[2] / nb * L;   // наклоны сторон, без размерности
+    let f = 0;
+    const d1 = za * zb, d2 = za * za - zb * zb;
+    if (Math.abs(d1) > 0.02 && Math.abs(d1) >= Math.abs(d2)) f = Math.sqrt(Math.max(0, -(a[0] * b[0] + a[1] * b[1]) / (a[2] * b[2])));
+    else if (Math.abs(d2) > 0.02) f = Math.sqrt(Math.max(0, (b[0] * b[0] + b[1] * b[1] - a[0] * a[0] - a[1] * a[1]) / (a[2] * a[2] - b[2] * b[2])));
+    if (!(f > 0.45 * L && f < 2.5 * L)) f = 0.75 * L;
+    const r1 = [a[0] / f, a[1] / f, a[2]], r2 = [b[0] / f, b[1] / f, b[2]], tt = [t[0] / f, t[1] / f, t[2]];
+    const c = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]], nc = Math.hypot(c[0], c[1], c[2]);
+    if (!(nc > 0)) return null;
+    const g = Math.sqrt(Math.hypot(r1[0], r1[1], r1[2]) * Math.hypot(r2[0], r2[1], r2[2])) / nc, r3 = c.map((v) => v * g);
+    // r1·X + r2·Y + r3·Z + t = 0 — место камеры в координатах двери
+    const det3 = (p, q, r) => p[0] * (q[1] * r[2] - q[2] * r[1]) - q[0] * (p[1] * r[2] - p[2] * r[1]) + r[0] * (p[1] * q[2] - p[2] * q[1]);
+    const D = det3(r1, r2, r3), m = tt.map((v) => -v);
+    if (!(Math.abs(D) > 1e-12)) return null;
+    let X = det3(m, r2, r3) / D, Y = det3(r1, m, r3) / D;
+    const Z = Math.min(8000, Math.max(700, Math.abs(det3(r1, r2, m) / D)));
+    if (!isFinite(X) || !isFinite(Y) || !isFinite(Z)) return null;
+    const dx = X - FW / 2, dy = Y - FH / 2, far = Math.hypot(dx, dy) / Z;
+    if (far > 2) { X = FW / 2 + dx * 2 / far; Y = FH / 2 + dy * 2 / far; }
+    if (flip) X = FW - X;
+    return [Math.round(X / 100) * 100, Math.round(Y / 100) * 100, Math.round(Z / 200) * 200];
   }
   const d2Tune = { lamp: 100, shade: 100 };   // ползунки «Свет и тень», в процентах
   async function d2Show() {
@@ -6478,6 +6568,7 @@ const DB = {
     cap.textContent = model ? [model.name, state.color, `${h}×${w} мм`].filter(Boolean).join(" · ") : "";
     if (!spec) {
       d2Job++; cv.width = cv.height = 0; d2DoorCv.width = d2DoorCv.height = 0; d2ShownKey = "";
+      d2View = null; d2Views.clear();
       d2Present();
       const have = (DB.models || []).filter((m) => d2Spec(m));
       d2Note("Чертежа этой модели пока нет." + (have.length ? "<br>Можно посмотреть:<br>" + have.map((m) => `<button type="button" data-d2="${esc(m.id)}">${esc(m.name)}</button>`).join("") : ""));
@@ -6499,8 +6590,10 @@ const DB = {
         film = await partsFilmSheets(await loadImageAsync(href), Q, Q, adj, pause);
         if (!film || stale()) return;
       }
-      const res = await d2Run({ id, key, spec, dw: w - 700, dh: h - 2000, Q, lamp: d2Tune.lamp / 100, shade: d2Tune.shade / 100, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass });
+      const job = { key, spec, dw: w - 700, dh: h - 2000, Q, lamp: d2Tune.lamp / 100, shade: d2Tune.shade / 100, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass };
+      const res = await d2Run({ ...job, id });
       if (stale()) return;
+      d2View = { job, FW: w + 150, FH: h + 85, handle: spec.handle }; d2Views.clear();
       d2DoorCv.width = res.W; d2DoorCv.height = res.H;
       const cx = d2DoorCv.getContext("2d");
       cx.putImageData(new ImageData(res.data, res.W, res.H), 0, 0);
@@ -6598,6 +6691,10 @@ const DB = {
     const I = [(h[4] - h[5] * h[7]) / det, (h[2] * h[7] - h[1]) / det, (h[1] * h[5] - h[2] * h[4]) / det,
       (h[5] * h[6] - h[3]) / det, (h[0] - h[2] * h[6]) / det, (h[2] * h[3] - h[0] * h[5]) / det,
       (h[3] * h[7] - h[4] * h[6]) / det, (h[1] * h[6] - h[0] * h[7]) / det, (h[0] * h[4] - h[1] * h[3]) / det];
+    // Дверь — под взгляд камеры: углубления видны так, как с её места. Пока
+    // точки двигают, стоит обычная картинка — пересчёт идёт по «Готово».
+    const eye = !P.edit && d2View ? d2Eye(h, W, H, d2View.FW, d2View.FH, D.flip) : null, door = eye ? await d2DoorAt(eye) : d2DoorCv;
+    if (stale() || !door.width) return;
     const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
     const size = (len(q[0], q[1]) + len(q[3], q[2])) / 2, poly = (dx, dy) => { cx.beginPath(); q.forEach((p, i) => i ? cx.lineTo(p[0] + dx, p[1] + dy) : cx.moveTo(p[0] + dx, p[1] + dy)); cx.closePath(); };
     // тень наличника на стене: широкая мягкая и узкая плотная
@@ -6605,15 +6702,15 @@ const DB = {
     cx.save(); cx.filter = `blur(${(sh * 1.6).toFixed(1)}px)`; cx.globalAlpha = 0.28; cx.fillStyle = "#000"; poly(sh * 0.7, sh); cx.fill(); cx.restore();
     cx.save(); cx.filter = `blur(${(sh * 0.45).toFixed(1)}px)`; cx.globalAlpha = 0.33; cx.fillStyle = "#000"; poly(sh * 0.2, sh * 0.3); cx.fill(); cx.restore();
     // дверь: заранее уменьшаем до двойного размера места, под щелью — тёмное
-    const tw = Math.max(8, Math.min(d2DoorCv.width, Math.round(Math.max(len(q[0], q[1]), len(q[3], q[2])) * 2)));
-    const th = Math.max(8, Math.min(d2DoorCv.height, Math.round(Math.max(len(q[0], q[3]), len(q[1], q[2])) * 2)));
+    const tw = Math.max(8, Math.min(door.width, Math.round(Math.max(len(q[0], q[1]), len(q[3], q[2])) * 2)));
+    const th = Math.max(8, Math.min(door.height, Math.round(Math.max(len(q[0], q[3]), len(q[1], q[2])) * 2)));
     const small = document.createElement("canvas");
     small.width = tw; small.height = th;
     const sx = small.getContext("2d");
     sx.fillStyle = "#1c1712"; sx.fillRect(0, 0, tw, th);
     sx.imageSmoothingQuality = "high";
     if (D.flip) { sx.translate(tw, 0); sx.scale(-1, 1); }
-    sx.drawImage(shrinkImage(d2DoorCv, tw, th), 0, 0, tw, th);
+    sx.drawImage(shrinkImage(door, tw, th), 0, 0, tw, th);
     const S = sx.getImageData(0, 0, tw, th).data, tint = d2Tint(P, q);
     const x0 = Math.max(0, Math.floor(Math.min(q[0][0], q[1][0], q[2][0], q[3][0])) - 1), x1 = Math.min(W, Math.ceil(Math.max(q[0][0], q[1][0], q[2][0], q[3][0])) + 1);
     const y0 = Math.max(0, Math.floor(Math.min(q[0][1], q[1][1], q[2][1], q[3][1])) - 1), y1 = Math.min(H, Math.ceil(Math.max(q[0][1], q[1][1], q[2][1], q[3][1])) + 1);
@@ -6682,9 +6779,9 @@ const DB = {
     $("d2_addBtn").addEventListener("click", () => { d2P.doors.push(d2NewDoor(d2P)); d2P.sel = d2P.doors.length - 1; again(); });
     $("d2_flipBtn").addEventListener("click", () => { const D = d2P.doors[d2P.sel]; if (D) { D.flip = !D.flip; again(); } });
     $("d2_delBtn").addEventListener("click", () => { d2P.doors.splice(d2P.sel, 1); d2P.sel = Math.max(0, d2P.doors.length - 1); again(); });
-    $("d2_doneBtn").addEventListener("click", () => { d2P.edit = false; d2ToolsSync(); });
+    $("d2_doneBtn").addEventListener("click", () => { d2P.edit = false; again(); });
     $("d2_ptsBtn").addEventListener("click", () => { d2P.edit = true; d2ToolsSync(); });
-    $("d2_noPhotoBtn").addEventListener("click", () => { if (!confirm("Убрать снимок? Точки придётся ставить заново.")) return; d2P = null; d2CJob++; d2Present(); });
+    $("d2_noPhotoBtn").addEventListener("click", () => { if (!confirm("Убрать снимок? Точки придётся ставить заново.")) return; d2P = null; d2CJob++; d2Views.clear(); d2Present(); });
     [["d2_lamp", "lamp"], ["d2_shade", "shade"]].forEach(([id, k]) => {
       $(id).addEventListener("input", (e) => { $(id + "Val").textContent = e.target.value; });
       $(id).addEventListener("change", (e) => { d2Tune[k] = Number(e.target.value); d2Show(); });   // дверь перерисовывается, когда ползунок отпустили
