@@ -148,6 +148,11 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .d2-tools button.d2-main { background: var(--accent); border-color: var(--accent); color: #fff; }
 .d2-light { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
 .d2-light input { width: 100%; }
+.d2-tune { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.d2-tune summary { font-size: 14px; font-weight: 600; cursor: pointer; }
+.d2-tune[open] summary { margin-bottom: 8px; }
+.d2-tune .d2-light { margin-bottom: 8px; }
+.d2-tune button { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; }
 .d2-note { position: absolute; left: 12px; right: 12px; top: 40%; margin: 0; text-align: center; font-size: 15px; }
 .d2-note:empty { display: none; }
 .d2-note button { margin: 4px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--card-bg); color: var(--accent); font-weight: 600; }
@@ -2149,6 +2154,13 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
         <label class="d2-light" id="d2_lightRow" hidden><span>Свет двери <b id="d2_lightVal">100</b> %</span><input type="range" id="d2_light" min="70" max="120" step="2" value="100"></label>
         <input type="file" id="d2_photoInput" accept="image/*" hidden>
       </div>
+      <!-- Проба: подбор света «на глаз». Значения живут до закрытия страницы. -->
+      <details class="d2-tune" id="d2_tune">
+        <summary>💡 Свет и тень</summary>
+        <label class="d2-light"><span>Яркость лампы <b id="d2_lampVal">100</b> %</span><input type="range" id="d2_lamp" min="40" max="180" step="5" value="100"></label>
+        <label class="d2-light"><span>Плотность тени <b id="d2_shadeVal">100</b> %</span><input type="range" id="d2_shade" min="0" max="200" step="5" value="100"></label>
+        <button type="button" id="d2_tuneReset">↺ Как было (100 % и 100 %)</button>
+      </details>
       <button type="button" id="drawBackBtn" class="btn-goto">← Возврат на страницу расчёта</button>
     </div>
 
@@ -6259,7 +6271,7 @@ const DB = {
       return o;
     };
     // Свет зависит только от чертежа и размера: при смене плёнки не считается.
-    const light = (spec, dw, dh, Q) => {
+    const light = (spec, dw, dh, Q, LAMP, SHADE) => {   // LAMP, SHADE — ползунки «Яркость лампы» и «Плотность тени», 1 — обычные
       const mx = stretch(spec.rx, 850, dw), my = stretch(spec.ry, 2085, dh), FW = 850 + dw, FH = 2085 + dh;
       const rect = (r) => [mx(r[0]), my(r[1]), mx(r[2]), my(r[3])];
       const parts = spec.parts.map((p) => ({ ...p, r: rect(p.r), mill: p.mill ? rect(p.mill) : null }));
@@ -6309,7 +6321,7 @@ const DB = {
       // Сверху и снизу свет почти одинаков: нижний край филёнки не темнее
       // верхнего. Ровная поверхность везде одинакова — меняется только рельеф.
       // Тёмное ограничено (DARK): чёрная тень — «как от прожектора».
-      const LX = FW + 1900, LY = FH - 1650, LZ = 900, T = [0.28, -0.1, 0.95], DARK = 0.7;
+      const LX = FW + 1900, LY = FH - 1650, LZ = 900, T = [0.28, -0.1, 0.95], DARK = clamp(1 - 0.3 * SHADE, 0.4, 1);
       const k = new Float32Array(N);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x, z = h[i], b0 = a0[i] - z, b1 = at(a1, x, y) - z, b2 = at(a2, x, y) - z;
@@ -6321,7 +6333,7 @@ const DB = {
           const ll = Math.hypot(lr, LZ), nl = Math.hypot(gx, gy, 1);
           const lamp = Math.max(0, (-gx * lx - gy * ly + LZ) / (nl * ll)) / (LZ / ll);
           const top = Math.max(0, (-gx * T[0] - gy * T[1] + T[2]) / nl) / T[2];
-          dif = 0.6 * lamp + 0.4 * top;
+          dif = 1 + (0.6 * lamp + 0.4 * top - 1) * LAMP;
         }
         // Падающая тень — широкая и мягкая: от лампы (сбоку) и от верхнего
         // света (от царги на верхний скос). По ширине тени видно, что филёнка
@@ -6342,9 +6354,9 @@ const DB = {
             if (q > st) st = q;
           }
         }
-        const ao = 1 - clamp(b0 * 0.035, 0, 0.07) - clamp(b1 * 0.015, 0, 0.12) - clamp(b2 * 0.006, 0, 0.07);
-        let v = (0.3 + 0.7 * dif * (1 - 0.5 * sm(sh / 3)) * (1 - 0.34 * sm(st / 3))) * ao;
-        if (v > 1) v = Math.min(1.2, 1 + (v - 1) * 0.85);   // отсвет не ярче 1,2: иначе у наличника белая линия
+        const ao = 1 - SHADE * (clamp(b0 * 0.035, 0, 0.07) + clamp(b1 * 0.015, 0, 0.12) + clamp(b2 * 0.006, 0, 0.07));
+        let v = (0.3 + 0.7 * dif * (1 - Math.min(0.9, 0.5 * SHADE) * sm(sh / 3)) * (1 - Math.min(0.8, 0.34 * SHADE) * sm(st / 3))) * ao;
+        if (v > 1) v = Math.min(1 + 0.2 * Math.max(1, LAMP), 1 + (v - 1) * 0.85);   // отсвет не ярче 1,2: иначе у наличника белая линия
         else if (v < 0.9) v = Math.max(DARK, 0.9 - (0.9 - v) * 0.6);
         if (own[i] === -5 || own[i] === -6) v = Math.min(v, (0.25 + 0.75 * dif) * ao);   // зазор и щель остаются тёмными
         k[i] = v * (1.02 - 0.04 * clamp((lr - (LX - FW)) / FW, 0, 1.3));
@@ -6363,7 +6375,7 @@ const DB = {
     let last = null;
     // job: { key, spec, dw, dh, Q, film: {v, h} | null, rgb, glass: {rgb, room, refl} }
     return (job) => {
-      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q) }; }
+      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q, job.lamp == null ? 1 : job.lamp, job.shade == null ? 1 : job.shade) }; }
       const { W, H, FW, k, own, parts } = last.L, { Q, film, rgb, glass } = job, out = new Uint8ClampedArray(W * H * 4);
       let seed = 11;
       const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -6457,6 +6469,7 @@ const DB = {
     const pc = document.getElementById("d2_pcanvas");
     if (pc && pc.width) pc.width = pc.height = 0;   // сам снимок остаётся: вернулись — он на месте
   }
+  const d2Tune = { lamp: 100, shade: 100 };   // ползунки «Свет и тень», в процентах
   async function d2Show() {
     const model = getModel(state.modelId), spec = d2Spec(model), cv = document.getElementById("d2_canvas"), cap = document.getElementById("d2_cap");
     const w = Math.max(400, Number(state.width) || 800), h = Math.max(1000, Number(state.height) || 2000);
@@ -6473,7 +6486,7 @@ const DB = {
     const gp = gl ? glassPaint(gl.id, gl.name, gl) : null;
     const glass = gp ? { rgb: partsRgb(gp.fill), room: gp.room, refl: gp.refl } : { rgb: spec.glass === "Черное" ? [24, 24, 26] : [219, 226, 234], room: 0, refl: 0 };
     const sw = DB.colorSwatches[state.color], href = sw ? sw.tileImage || sw.image || "" : "", adj = adjOf(state.color);
-    const Q = 2, key = [model.id, w, h].join("|"), full = [key, state.color, href.length, JSON.stringify(adj), JSON.stringify(glass)].join("|");
+    const Q = 2, key = [model.id, w, h, d2Tune.lamp, d2Tune.shade].join("|"), full = [key, state.color, href.length, JSON.stringify(adj), JSON.stringify(glass)].join("|");
     if (full === d2ShownKey) return;
     const id = ++d2Job, stale = () => id !== d2Job;
     d2Note("Рисую дверь…");
@@ -6484,7 +6497,7 @@ const DB = {
         film = await partsFilmSheets(await loadImageAsync(href), Q, Q, adj, pause);
         if (!film || stale()) return;
       }
-      const res = await d2Run({ id, key, spec, dw: w - 700, dh: h - 2000, Q, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass });
+      const res = await d2Run({ id, key, spec, dw: w - 700, dh: h - 2000, Q, lamp: d2Tune.lamp / 100, shade: d2Tune.shade / 100, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass });
       if (stale()) return;
       d2DoorCv.width = res.W; d2DoorCv.height = res.H;
       const cx = d2DoorCv.getContext("2d");
@@ -6670,6 +6683,15 @@ const DB = {
     $("d2_doneBtn").addEventListener("click", () => { d2P.edit = false; d2ToolsSync(); });
     $("d2_ptsBtn").addEventListener("click", () => { d2P.edit = true; d2ToolsSync(); });
     $("d2_noPhotoBtn").addEventListener("click", () => { if (!confirm("Убрать снимок? Точки придётся ставить заново.")) return; d2P = null; d2CJob++; d2Present(); });
+    [["d2_lamp", "lamp"], ["d2_shade", "shade"]].forEach(([id, k]) => {
+      $(id).addEventListener("input", (e) => { $(id + "Val").textContent = e.target.value; });
+      $(id).addEventListener("change", (e) => { d2Tune[k] = Number(e.target.value); d2Show(); });   // дверь перерисовывается, когда ползунок отпустили
+    });
+    $("d2_tuneReset").addEventListener("click", () => {
+      d2Tune.lamp = d2Tune.shade = 100;
+      ["d2_lamp", "d2_shade"].forEach((id) => { $(id).value = 100; $(id + "Val").textContent = 100; });
+      d2Show();
+    });
     $("d2_light").addEventListener("input", (e) => { $("d2_lightVal").textContent = e.target.value; });
     $("d2_light").addEventListener("change", (e) => { if (d2P) { d2P.light = Number(e.target.value) || 100; d2Compose(); } });
     $("d2_sendBtn").addEventListener("click", async () => {
@@ -10180,6 +10202,7 @@ const DB = {
     ["#d2_ptsBtn", "Снова показать точки углов"],
     ["#d2_sendBtn", "Отправить картинку покупателю или сохранить"],
     ["#d2_noPhotoBtn", "Вернуться к двери без снимка"],
+    ["#d2_tuneReset", "Вернуть обычную яркость лампы и плотность тени"],
     ['.menu-item[data-view="order"]', "Список дверей для покупателя с итогом"],
     ['.menu-item[data-view="history"]', "Прошлые спецификации: открыть или исправить"],
     ['.menu-item[data-view="compare"]', "Наша цена рядом с ценами других продавцов"],
