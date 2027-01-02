@@ -152,6 +152,8 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .d2-tune { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
 .d2-tune summary { font-size: 14px; font-weight: 600; cursor: pointer; }
 .d2-tune[open] summary { margin-bottom: 8px; }
+.d2-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+.d2-check input { width: 20px; height: 20px; }
 .d2-tune .d2-light { margin-bottom: 8px; }
 .d2-tune button { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; }
 .d2-note { position: absolute; left: 12px; right: 12px; top: 40%; margin: 0; text-align: center; font-size: 15px; }
@@ -2161,6 +2163,8 @@ input[type="range"].rg-armed { outline: 2px solid var(--accent); outline-offset:
         <label class="d2-light"><span>Яркость лампы <b id="d2_lampVal">100</b> %</span><input type="range" id="d2_lamp" min="0" max="180" step="5" value="100"></label>
         <label class="d2-light"><span>Плотность тени <b id="d2_shadeVal">100</b> %</span><input type="range" id="d2_shade" min="0" max="200" step="5" value="100"></label>
         <button type="button" id="d2_tuneReset">↺ Как было (100 % и 100 %)</button>
+        <label class="d2-check"><input type="checkbox" id="d2_photoShade" checked> Тень с фото завода (проба)</label>
+        <p class="d2-help" id="d2_photoShadeNote"></p>
       </details>
       <button type="button" id="drawBackBtn" class="btn-goto">← Возврат на страницу расчёта</button>
     </div>
@@ -6272,7 +6276,8 @@ const DB = {
       return o;
     };
     // Свет зависит только от чертежа и размера: при смене плёнки не считается.
-    const light = (spec, dw, dh, Q, LAMP, SHADE) => {   // LAMP, SHADE — ползунки «Яркость лампы» и «Плотность тени», 1 — обычные
+    const light = (spec, dw, dh, Q, LAMP, SHADE, PROF) => {   // PROF — профили тени со снимка завода (проба) или null
+        // LAMP, SHADE — ползунки «Яркость лампы» и «Плотность тени», 1 — обычные
       const mx = stretch(spec.rx, 850, dw), my = stretch(spec.ry, 2085, dh), FW = 850 + dw, FH = 2085 + dh;
       const rect = (r) => [mx(r[0]), my(r[1]), mx(r[2]), my(r[3])];
       const parts = spec.parts.map((p) => ({ ...p, r: rect(p.r), mill: p.mill ? rect(p.mill) : null }));
@@ -6362,6 +6367,15 @@ const DB = {
         if (v > 1) v = Math.min(1 + 0.2 * Math.max(1, LAMP), 1 + (v - 1) * 0.85);   // отсвет не ярче 1,2: иначе у наличника белая линия
         else if (v < 0.9) v = Math.max(DARK, 0.9 - (0.9 - v) * 0.6);
         if (own[i] === -5 || own[i] === -6) v = Math.min(v, (0.25 + 0.75 * dif) * ao);   // зазор и щель остаются тёмными
+        else if (PROF && own[i] >= 0 && parts[own[i]].k === "f") {
+          // Филёнка: тень — со снимка завода. Яркость от расстояния до края,
+          // своя у каждой стороны; в углах — ближайшая сторона.
+          const r = parts[own[i]].r, X = (x + 0.5) / Q, Y = (y + 0.5) / Q, dl = X - r[0], dr = r[2] - X, dt = Y - r[1], db = r[3] - Y;
+          const e = Math.min(dl, dr, dt, db), P = e === dl ? PROF.l : e === dr ? PROF.r : e === dt ? PROF.t : PROF.b, n = P.length - 1;
+          const f = clamp(e, 0, n - 0.001), a = f | 0, far = sm((e - (n - 8)) / 8);
+          v = (P[a] + (P[a + 1] - P[a]) * (f - a)) * (1 - far) + PROF.c * far;
+          v = v < 1 ? 1 - (1 - v) * SHADE : 1 + (v - 1) * LAMP;
+        }
         k[i] = v * (1.02 - 0.04 * clamp((lr - (LX - FW)) / FW, 0, 1.3));
       }
       return { W, H, FW, FH, Q, k, own, h, parts };
@@ -6411,7 +6425,7 @@ const DB = {
     let last = null;
     // job: { key, spec, dw, dh, Q, film: {v, h} | null, rgb, glass: {rgb, room, refl} }
     return (job) => {
-      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q, job.lamp == null ? 1 : job.lamp, job.shade == null ? 1 : job.shade), V: null }; }
+      if (!last || last.key !== job.key) { last = null; last = { key: job.key, L: light(job.spec, job.dw, job.dh, job.Q, job.lamp == null ? 1 : job.lamp, job.shade == null ? 1 : job.shade, job.prof || null), V: null }; }
       const vk = job.eye ? job.eye.join(",") : "";
       if (!last.V || last.V.key !== vk) { last.V = null; last.V = view(last.L, job.eye || null); }
       const { W, H, FW, parts } = last.L, { k, own } = last.V, { Q, film, rgb, glass } = job, out = new Uint8ClampedArray(W * H * 4);
@@ -6565,7 +6579,73 @@ const DB = {
     if (flip) X = FW - X;
     return [Math.round(X / 100) * 100, Math.round(Y / 100) * 100, Math.round(Z / 200) * 200];
   }
-  const d2Tune = { lamp: 100, shade: 100 };   // ползунки «Свет и тень», в процентах
+  // ----- Проба: тень со снимка завода ------------------------------------
+  // Со снимка модели («Фото модели» в проекте) снимаем, как меняется яркость
+  // от края филёнки к её середине — отдельно слева, справа, сверху и снизу.
+  // Яркость усреднена вдоль края (рисунок плёнки при этом пропадает) и
+  // поделена на яркость соседней ровной детали — цвет плёнки снимка уходит,
+  // остаётся только свет. Край на снимке ищем сами: размеры снимка и чертежа
+  // расходятся. L — яркость снимка w×h, rects — филёнки в мм чертежа 850×2085.
+  function d2Profiles(L, w, h, rects) {
+    const sx = w / 850, sy = h / 2085, N = 50, OUT = 45, LEN = OUT + N + 20;
+    const at = (X, Y) => {
+      const fx = Math.min(w - 1.001, Math.max(0, X * sx - 0.5)), fy = Math.min(h - 1.001, Math.max(0, Y * sy - 0.5)), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, o = iy * w + ix;
+      return (L[o] * (1 - tx) + L[o + 1] * tx) * (1 - ty) + (L[o + w] * (1 - tx) + L[o + w + 1] * tx) * ty;
+    };
+    const found = { l: [], r: [], t: [], b: [] };
+    rects.forEach(([a, b, c, d], n) => {
+      const my = [b + (d - b) * 0.25, d - (d - b) * 0.25], mx = [a + (c - a) * 0.25, c - (c - a) * 0.25];
+      const sides = { l: (i, u) => at(a - OUT + i, u), r: (i, u) => at(c + OUT - i, u), t: (i, u) => at(u, b - OUT + i), b: (i, u) => at(u, d + OUT - i) };
+      for (const s of ["l", "r", "t", "b"]) {
+        const rng = s === "l" || s === "r" ? my : mx, sig = new Float32Array(LEN);
+        for (let i = 0; i < LEN; i++) { let v = 0, k = 0; for (let u = rng[0]; u <= rng[1]; u += 1.5) { v += sides[s](i, u); k++; } sig[i] = v / k; }
+        let ref = 0, dev = 0;
+        for (let i = 2; i < 14; i++) ref += sig[i];
+        ref /= 12;
+        for (let i = 2; i < 14; i++) dev += Math.abs(sig[i] - ref);
+        const thr = Math.max(ref * 0.02, dev / 4);
+        let edge = -1;
+        for (let i = 14; i < OUT + 24; i++) if (Math.abs(sig[i] - ref) > thr) { edge = i - 1; break; }
+        if (edge < 0 || !(ref > 8)) continue;
+        const p = new Float32Array(N);
+        for (let e = 0; e < N; e++) p[e] = sig[Math.min(LEN - 1, edge + e)] / ref;
+        found[s].push({ p, off: edge - OUT, g: s === "l" || s === "r" ? Math.round(a) : 0 });
+      }
+    });
+    const out = { c: 0 };
+    for (const s of ["l", "r", "t", "b"]) {
+      // край, найденный далеко от соседних в том же столбце, — шум (ручка, сучок): не берём
+      const good = found[s].filter((f) => { const o = found[s].filter((q) => q.g === f.g).map((q) => q.off).sort((x, y) => x - y); return Math.abs(f.off - o[o.length >> 1]) <= 6; });
+      if (!good.length) return null;
+      const p = new Array(N).fill(0);
+      good.forEach((f) => f.p.forEach((v, e) => { p[e] += v / good.length; }));
+      out[s] = p.map((v, e) => +((p[Math.max(0, e - 1)] + 2 * v + p[Math.min(N - 1, e + 1)]) / 4).toFixed(4));
+      out.c += out[s][N - 1] / 4;
+    }
+    return out;
+  }
+  let d2ProfMemo = { key: "", prof: null };
+  async function d2PhotoProf(model, spec) {
+    const rec = modelPhotoOf(model.id), rects = spec.parts.filter((p) => p.k === "f").map((p) => p.r);
+    if (!rec || !rec.image || !rects.length) return null;
+    const key = model.id + "|" + rec.image.length;
+    if (d2ProfMemo.key === key) return d2ProfMemo.prof;
+    let prof = null;
+    try {
+      const im = await loadImageAsync(rec.image), k = Math.min(1, 2200 / Math.max(im.naturalWidth, im.naturalHeight));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(8, Math.round(im.naturalWidth * k)); cv.height = Math.max(8, Math.round(im.naturalHeight * k));
+      const cx = cv.getContext("2d");
+      cx.drawImage(im, 0, 0, cv.width, cv.height);
+      const d = cx.getImageData(0, 0, cv.width, cv.height).data, L = new Float32Array(cv.width * cv.height);
+      for (let i = 0; i < L.length; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+      prof = d2Profiles(L, cv.width, cv.height, rects);
+      cv.width = cv.height = 0;
+    } catch (err) { prof = null; }
+    d2ProfMemo = { key, prof };
+    return prof;
+  }
+  const d2Tune = { lamp: 100, shade: 100, photo: true };   // ползунки «Свет и тень», в процентах
   async function d2Show() {
     const model = getModel(state.modelId), spec = d2Spec(model), cv = document.getElementById("d2_canvas"), cap = document.getElementById("d2_cap");
     const w = Math.max(400, Number(state.width) || 800), h = Math.max(1000, Number(state.height) || 2000);
@@ -6583,9 +6663,12 @@ const DB = {
     const gp = gl ? glassPaint(gl.id, gl.name, gl) : null;
     const glass = gp ? { rgb: partsRgb(gp.fill), room: gp.room, refl: gp.refl } : { rgb: spec.glass === "Черное" ? [24, 24, 26] : [219, 226, 234], room: 0, refl: 0 };
     const sw = DB.colorSwatches[state.color], href = sw ? sw.tileImage || sw.image || "" : "", adj = adjOf(state.color);
-    const Q = 2, key = [model.id, w, h, d2Tune.lamp, d2Tune.shade].join("|"), full = [key, state.color, href.length, JSON.stringify(adj), JSON.stringify(glass)].join("|");
-    if (full === d2ShownKey) return;
     const id = ++d2Job, stale = () => id !== d2Job;
+    const prof = d2Tune.photo ? await d2PhotoProf(model, spec) : null;
+    if (stale()) return;
+    document.getElementById("d2_photoShadeNote").textContent = prof ? "Тень филёнок взята с фото модели." : d2Tune.photo ? "У этой модели нет фото или филёнок — тень рисуется по чертежу." : "";
+    const Q = 2, key = [model.id, w, h, d2Tune.lamp, d2Tune.shade, prof ? "p" + JSON.stringify(prof).length : ""].join("|"), full = [key, state.color, href.length, JSON.stringify(adj), JSON.stringify(glass)].join("|");
+    if (full === d2ShownKey) return;
     d2Note("Рисую дверь…");
     try {
       let film = null, at = performance.now();
@@ -6594,7 +6677,7 @@ const DB = {
         film = await partsFilmSheets(await loadImageAsync(href), Q, Q, adj, pause);
         if (!film || stale()) return;
       }
-      const job = { key, spec, dw: w - 700, dh: h - 2000, Q, lamp: d2Tune.lamp / 100, shade: d2Tune.shade / 100, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass };
+      const job = { key, spec, dw: w - 700, dh: h - 2000, Q, lamp: d2Tune.lamp / 100, shade: d2Tune.shade / 100, prof, film, rgb: adjustFilmRgb(partsRgb((sw && sw.hex) || EMAL_COLOR_HEX[state.color] || "#c9cbcd"), adj), glass };
       const res = await d2Run({ ...job, id });
       if (stale()) return;
       d2View = { job, FW: w + 150, FH: h + 85, handle: spec.handle }; d2Views.clear();
@@ -6794,6 +6877,7 @@ const DB = {
       $("d2_stage").classList.toggle("tuning", e.target.open);
       if (e.target.open) requestAnimationFrame(() => $("d2_stage").scrollIntoView({ block: "start", behavior: "smooth" }));
     });
+    $("d2_photoShade").addEventListener("change", (e) => { d2Tune.photo = e.target.checked; d2Show(); });
     $("d2_tuneReset").addEventListener("click", () => {
       d2Tune.lamp = d2Tune.shade = 100;
       ["d2_lamp", "d2_shade"].forEach((id) => { $(id).value = 100; $(id + "Val").textContent = 100; });
