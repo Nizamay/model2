@@ -128,6 +128,7 @@ h1 { font-size: 20px; margin: 0 0 4px; }
 .d2-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 240px; padding: 14px 10px 0;
   border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(#f3f1ec 0%, #e9e6df 97%, #cfc9be 97%, #ddd8ce 100%); }
 .d2-stage canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 62vh; max-height: calc(100svh - 170px); margin-bottom: 6px; }   /* картинка целиком в экране, вместе с заголовком */
+.d2-stage.tuning canvas { max-height: 45vh; max-height: calc(100svh - 290px); }   /* открыты ползунки — дверь меньше, чтобы быть на экране вместе с ними */
 .d2-stage canvas[hidden] { display: none; }
 .d2-stage.photo { padding: 0; background: none; border: none; min-height: 0; }
 .d2-photo { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
@@ -6272,6 +6273,7 @@ const DB = {
     };
     // Свет зависит только от чертежа и размера: при смене плёнки не считается.
     const light = (spec, dw, dh, Q, LAMP, SHADE) => {   // LAMP, SHADE — ползунки «Яркость лампы» и «Плотность тени», 1 — обычные
+      SHADE *= 1.35;   // тень глубже (заказчик): 100 % на ползунке — прежние 135 %
       const mx = stretch(spec.rx, 850, dw), my = stretch(spec.ry, 2085, dh), FW = 850 + dw, FH = 2085 + dh;
       const rect = (r) => [mx(r[0]), my(r[1]), mx(r[2]), my(r[3])];
       const parts = spec.parts.map((p) => ({ ...p, r: rect(p.r), mill: p.mill ? rect(p.mill) : null }));
@@ -6785,6 +6787,10 @@ const DB = {
     [["d2_lamp", "lamp"], ["d2_shade", "shade"]].forEach(([id, k]) => {
       $(id).addEventListener("input", (e) => { $(id + "Val").textContent = e.target.value; });
       $(id).addEventListener("change", (e) => { d2Tune[k] = Number(e.target.value); d2Show(); });   // дверь перерисовывается, когда ползунок отпустили
+    });
+    $("d2_tune").addEventListener("toggle", (e) => {   // ползунки открыты — дверь меньше и встаёт к верху экрана
+      $("d2_stage").classList.toggle("tuning", e.target.open);
+      if (e.target.open) requestAnimationFrame(() => $("d2_stage").scrollIntoView({ block: "start", behavior: "smooth" }));
     });
     $("d2_tuneReset").addEventListener("click", () => {
       d2Tune.lamp = d2Tune.shade = 100;
